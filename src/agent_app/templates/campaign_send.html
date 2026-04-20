@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+  <a href="/campaigns/{{ campaign_id }}" class="btn btn-ghost btn-sm">← 返回活动</a>
+  <h2 style="margin:0;">📧 批量发送邮件</h2>
+</div>
+
+{% if not smtp_configured %}
+<div class="flash flash-error" style="margin-bottom:20px;">
+  ⚠️ SMTP 未配置。请在 <code>.env</code> 中设置以下变量：<br>
+  <code>SMTP_HOST</code> / <code>SMTP_PORT</code> / <code>SMTP_USER</code> / <code>SMTP_PASSWORD</code> / <code>SMTP_FROM_EMAIL</code>
+</div>
+{% endif %}
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px;">
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:2rem;font-weight:700;color:var(--accent);">{{ sendable_count }}</div>
+    <div style="font-size:.8125rem;color:var(--muted-foreground);">可发送</div>
+  </div>
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:2rem;font-weight:700;">{{ total_approved }}</div>
+    <div style="font-size:.8125rem;color:var(--muted-foreground);">已审批草稿</div>
+  </div>
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:2rem;font-weight:700;color:var(--warning);">{{ no_email_count }}</div>
+    <div style="font-size:.8125rem;color:var(--muted-foreground);">无邮箱</div>
+  </div>
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:2rem;font-weight:700;color:var(--destructive);">{{ suppressed_count }}</div>
+    <div style="font-size:.8125rem;color:var(--muted-foreground);">已抑制</div>
+  </div>
+</div>
+
+{% if smtp_configured and sendable_count > 0 %}
+<div class="card" style="padding:24px;margin-bottom:24px;">
+  <h3 style="margin-top:0;font-size:1rem;">发送新批次</h3>
+  <form method="post" action="/campaigns/{{ campaign_id }}/send" data-no-loading="1"
+        onsubmit="return confirm('确认发送 {{ sendable_count }} 封邮件？此操作不可撤销。')">
+    <div style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;">
+      <div>
+        <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">发送邮箱</label>
+        <select name="email_account_id" class="input" style="min-width:220px;">
+          {% for ea in email_accounts %}
+          <option value="{{ ea.id }}" {{ 'selected' if ea.is_default }}>
+            {% if ea.provider == 'qq' %}📮{% elif ea.provider == 'gmail' %}📧{% elif ea.provider == 'outlook' %}📨{% elif ea.provider == '163' %}📩{% else %}⚙️{% endif %}
+            {{ ea.email_address }}{% if ea.is_default %} ⭐{% endif %}
+          </option>
+          {% endfor %}
+          {% if not email_accounts %}
+          <option value="0">使用全局SMTP配置</option>
+          {% endif %}
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">发送类型</label>
+        <select name="send_type" class="input" style="min-width:180px;">
+          {% for key, label in send_type_labels.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="white-space:nowrap;">
+        📤 发送 {{ sendable_count }} 封
+      </button>
+    </div>
+    <p style="font-size:.75rem;color:var(--muted-foreground);margin-top:8px;">
+      仅发送给已审批草稿对应的、有邮箱且未被抑制的线索。发送频率限制：{{ "%.1f"|format(1.0) }} 封/秒
+    </p>
+  </form>
+</div>
+{% elif sendable_count == 0 %}
+<div class="flash flash-warning" style="margin-bottom:20px;">
+  没有可发送的邮件。请确保：① 有已审批的草稿 ② 线索包含邮箱地址 ③ 线索未被抑制
+</div>
+{% endif %}
+
+{% if not smtp_configured %}
+<div class="card" style="padding:24px;margin-bottom:24px;border-left:3px solid var(--warning);">
+  <h3 style="margin-top:0;font-size:1rem;">⚠️ 未配置发送邮箱</h3>
+  <p style="font-size:.875rem;color:var(--muted-foreground);margin-bottom:12px;">
+    请先添加一个发送邮箱（支持 QQ邮箱、Gmail、Outlook、163邮箱或自定义 SMTP）
+  </p>
+  <a href="/email-accounts" class="btn btn-primary btn-sm">📬 前往添加邮箱</a>
+</div>
+{% endif %}
+
+{% if batches %}
+<div class="card" style="padding:24px;">
+  <h3 style="margin-top:0;font-size:1rem;">发送历史</h3>
+  <table class="table" style="width:100%;">
+    <thead>
+      <tr>
+        <th>批次</th>
+        <th>类型</th>
+        <th>状态</th>
+        <th>成功</th>
+        <th>失败</th>
+        <th>跳过</th>
+        <th>总计</th>
+        <th>时间</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in batches %}
+      <tr>
+        <td>#{{ b.id }}</td>
+        <td>{{ send_type_labels.get(b.send_type, b.send_type) }}</td>
+        <td>
+          {% if b.status == 'completed' %}
+            <span style="color:var(--success);">✅ 完成</span>
+          {% elif b.status == 'sending' %}
+            <span style="color:var(--accent);">📤 发送中</span>
+          {% elif b.status == 'pending' %}
+            <span style="color:var(--muted-foreground);">⏳ 等待</span>
+          {% else %}
+            {{ b.status }}
+          {% endif %}
+        </td>
+        <td style="color:var(--success);">{{ b.sent_count }}</td>
+        <td style="color:var(--destructive);">{{ b.failed_count }}</td>
+        <td>{{ b.skipped_count }}</td>
+        <td>{{ b.total_count }}</td>
+        <td style="font-size:.75rem;">{{ b.created_at[:16] }}</td>
+        <td><a href="/campaigns/{{ campaign_id }}/send/batch/{{ b.id }}" class="btn btn-ghost btn-sm">详情</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

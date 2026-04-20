@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block body %}
+
+{# ── 核心指标卡片 ── #}
+<div class="dash-metrics">
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ total_campaigns }}</span>
+    <span class="dash-metric-label">营销活动</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ total_drafts }}</span>
+    <span class="dash-metric-label">邮件草稿</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value dash-metric-success">{{ total_approved }}</span>
+    <span class="dash-metric-label">已审批</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value dash-metric-danger">{{ total_blocked }}</span>
+    <span class="dash-metric-label">被阻止</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ total_replies }}</span>
+    <span class="dash-metric-label">回复总数</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ accounts | length }}</span>
+    <span class="dash-metric-label">账户数</span>
+  </div>
+</div>
+
+{# ── 图表区域 ── #}
+{% if total_drafts > 0 or total_replies > 0 %}
+<div class="dash-charts">
+  {# ── 草稿状态分布 ── #}
+  {% if total_drafts > 0 %}
+  <div class="card dash-chart-card">
+    <h3>草稿状态分布</h3>
+    <div class="bar-chart">
+      {% set pending_count = total_drafts - total_approved - total_blocked %}
+      <div class="bar-row">
+        <span class="bar-label">已审批</span>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill-success" style="width:{{ (total_approved / total_drafts * 100) | round(1) }}%"></div>
+        </div>
+        <span class="bar-value">{{ total_approved }}</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">待处理</span>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill-info" style="width:{{ (pending_count / total_drafts * 100) | round(1) }}%"></div>
+        </div>
+        <span class="bar-value">{{ pending_count }}</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">被阻止</span>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill-danger" style="width:{{ (total_blocked / total_drafts * 100) | round(1) }}%"></div>
+        </div>
+        <span class="bar-value">{{ total_blocked }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── 回复意图分布 ── #}
+  {% if total_replies > 0 %}
+  <div class="card dash-chart-card">
+    <h3>回复意图分布</h3>
+    <div class="bar-chart">
+      {% for intent, count in (intent_json | from_json).items() %}
+      <div class="bar-row">
+        <span class="bar-label"><span class="badge badge-intent-{{ intent }}">{{ intent }}</span></span>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill-intent-{{ intent }}" style="width:{{ (count / total_replies * 100) | round(1) }}%"></div>
+        </div>
+        <span class="bar-value">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── 策略角度分布 ── #}
+  {% if total_drafts > 0 %}
+  <div class="card dash-chart-card">
+    <h3>策略角度分布</h3>
+    <div class="bar-chart">
+      {% for angle, count in (angle_json | from_json).items() %}
+      <div class="bar-row">
+        <span class="bar-label">{{ angle }}</span>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill-angle" style="width:{{ (count / total_drafts * 100) | round(1) }}%"></div>
+        </div>
+        <span class="bar-value">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── 套餐分布 ── #}
+  {% if accounts %}
+  <div class="card dash-chart-card">
+    <h3>套餐分布</h3>
+    <div class="bar-chart">
+      {% for tier, count in (plan_json | from_json).items() %}
+      <div class="bar-row">
+        <span class="bar-label"><span class="badge badge-plan-{{ tier }}">{{ tier }}</span></span>
+        <div class="bar-track">
+          <div class="bar-fill bar-fill-plan-{{ tier }}" style="width:{{ (count / (accounts | length) * 100) | round(1) }}%"></div>
+        </div>
+        <span class="bar-value">{{ count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{# ── 账户列表 ── #}
+{% if not accounts %}
+<div class="empty-state">
+  <p>还没有账户，创建一个开始使用。</p>
+  <a href="/accounts" class="btn btn-primary">创建账户</a>
+</div>
+{% else %}
+<div class="card" style="margin-top:var(--space-lg);">
+  <h2>账户列表</h2>
+  <table>
+    <thead><tr><th>ID</th><th>名称</th><th>套餐</th><th>活动数</th></tr></thead>
+    <tbody>
+    {% for row in accounts %}
+      <tr>
+        <td>{{ row.id }}</td>
+        <td><a href="/accounts">{{ row.name }}</a></td>
+        <td><span class="badge badge-plan-{{ row.plan_tier }}">{{ row.plan_tier }}</span></td>
+        <td>{{ row.campaign_count }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

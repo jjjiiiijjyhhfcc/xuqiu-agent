@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% block body %}
+
+<style>
+.tab-bar {
+  display: flex; gap: var(--space-1);
+  background: var(--muted); padding: var(--space-1);
+  border-radius: var(--radius-lg); margin-bottom: var(--space-4);
+}
+.tab-btn {
+  flex: 1; padding: var(--space-2) var(--space-3);
+  border: none; background: transparent; border-radius: var(--radius);
+  font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground);
+  cursor: pointer; transition: all 200ms ease;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+  font-family: var(--font-sans);
+}
+.tab-btn:hover { color: var(--foreground); background: var(--card); }
+.tab-btn.active { background: var(--card); color: var(--primary); font-weight: 600; box-shadow: var(--shadow-sm); }
+.tab-panel { animation: fadeSlide 200ms ease; }
+
+.import-form {
+  background: var(--card); border-radius: var(--radius-xl);
+  padding: var(--space-5); box-shadow: var(--shadow-sm); border: 1px solid var(--border);
+}
+.import-form-header { text-align: center; margin-bottom: var(--space-3); }
+.import-form-header .icon { font-size: 1.5rem; margin-bottom: var(--space-1); }
+.import-form-header h3 { margin: 0 0 2px; font-size: 0.9375rem; }
+.import-form-header p { font-size: 0.75rem; color: var(--muted-foreground); margin: 0; }
+
+.drop-zone {
+  display: block;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  cursor: pointer;
+  background: var(--muted);
+  transition: all 200ms ease;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--primary);
+  background: oklch(0.60 0.18 275 / 0.06);
+  box-shadow: 0 0 0 4px oklch(0.60 0.18 275 / 0.08);
+}
+.drop-zone .dz-icon { font-size: 1.75rem; margin-bottom: var(--space-1); }
+.drop-zone .dz-text { font-weight: 600; color: var(--foreground); margin-bottom: 2px; font-size: 0.875rem; }
+.drop-zone .dz-hint { font-size: 0.75rem; color: var(--muted-foreground); }
+.drop-zone input[type="file"] { display: none; }
+
+.file-selected {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--success-bg); border: 1px solid oklch(0.9 0.05 145);
+  border-radius: var(--radius); margin-top: var(--space-3);
+}
+.file-selected .icon { font-size: 1.25rem; }
+.file-selected .info { flex: 1; }
+.file-selected .name { font-weight: 600; color: var(--foreground); font-size: 0.875rem; }
+.file-selected .size { font-size: 0.6875rem; color: var(--muted-foreground); }
+
+.import-submit {
+  margin-top: var(--space-4); display: flex; justify-content: center;
+}
+.import-submit .btn { min-width: 180px; height: 42px; font-size: 0.9375rem; }
+
+.search-mode-bar {
+  display: flex; gap: var(--space-3); margin-bottom: var(--space-3);
+  padding: var(--space-1); background: var(--muted); border-radius: var(--radius);
+}
+.search-mode-bar label {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius);
+  cursor: pointer; font-weight: 500; font-size: 0.875rem; transition: all 150ms;
+}
+.search-mode-bar input[type="radio"] { accent-color: var(--primary); width: 14px; height: 14px; }
+.search-mode-bar label:has(input:checked) { background: var(--card); color: var(--primary); box-shadow: var(--shadow-sm); }
+</style>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="csv" onclick="switchTab('csv')">📄 CSV 导入</button>
+  <button class="tab-btn" data-tab="document" onclick="switchTab('document')">📑 文档解析</button>
+  <button class="tab-btn" data-tab="search" onclick="switchTab('search')">🔍 搜索获客</button>
+</div>
+
+{# ── Tab 1: CSV ── #}
+<div id="tab-csv" class="tab-panel active">
+<form class="import-form" method="post" action="/leads/import" enctype="multipart/form-data" id="csv-form">
+  <div class="import-form-header">
+    <div class="icon">📊</div>
+    <h3>上传 CSV 文件</h3>
+    <p>CSV 文件应包含公司名称列，支持自定义列名映射</p>
+  </div>
+  <div class="drop-zone" id="csv-drop-zone">
+    <input type="file" name="csv_file" accept=".csv" required id="csv-file-input" />
+    <div class="dz-icon">📁</div>
+    <div class="dz-text" id="csv-file-name">点击选择或拖拽 CSV 文件到此处</div>
+    <div class="dz-hint">支持 .csv 格式，最大 10MB</div>
+  </div>
+  <div id="csv-selected-file" class="file-selected" style="display:none;">
+    <span class="icon">📄</span>
+    <div class="info">
+      <div class="name" id="csv-selected-name"></div>
+      <div class="size" id="csv-selected-size"></div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="clearFile('csv')">✕ 移除</button>
+  </div>
+  <div class="import-submit">
+    <button type="submit" class="btn btn-primary" id="csv-submit" disabled>导入线索</button>
+  </div>
+</form>
+</div>
+
+{# ── Tab 2: Document ── #}
+<div id="tab-document" class="tab-panel" style="display:none;">
+<form class="import-form" method="post" action="/leads/import/document" enctype="multipart/form-data" id="doc-form">
+  <div class="import-form-header">
+    <div class="icon">🤖</div>
+    <h3>AI 文档解析</h3>
+    <p>上传文件，AI 自动识别并提取潜在客户信息</p>
+  </div>
+  <div class="drop-zone" id="doc-drop-zone">
+    <input type="file" name="files" accept=".txt,.pdf,.docx,.xlsx,.xls,.pptx,.html,.htm,.csv,.json,.xml,.md" multiple id="doc-file-input" />
+    <div class="dz-icon">📑</div>
+    <div class="dz-text" id="doc-file-name">点击选择或拖拽文件到此处</div>
+    <div class="dz-hint">支持 PDF、Word、Excel、PPT、HTML、TXT 等格式</div>
+  </div>
+  <div id="doc-selected-files" style="display:none;margin-top:var(--space-4);"></div>
+  <div class="import-submit">
+    <button type="submit" class="btn btn-primary" id="doc-submit" disabled>解析并预览</button>
+  </div>
+</form>
+</div>
+
+{# ── Tab 3: Search ── #}
+<div id="tab-search" class="tab-panel" style="display:none;">
+<form class="import-form" method="post" action="/leads/import/search" id="search-form">
+  <div class="import-form-header">
+    <div class="icon">🔍</div>
+    <h3>搜索获客</h3>
+    <p>输入关键词或 URL，AI 自动抓取并提取线索</p>
+  </div>
+  <input type="hidden" name="mode" value="keyword" id="search-mode-input" />
+  <div class="search-mode-bar">
+    <label><input type="radio" name="search_mode" value="keyword" checked onchange="toggleSearchMode('keyword')" /> 🔎 关键词搜索</label>
+    <label><input type="radio" name="search_mode" value="urls" onchange="toggleSearchMode('urls')" /> 🔗 URL 列表</label>
+  </div>
+  <div id="search-keyword-panel">
+    <div class="form-row" style="align-items:flex-end;">
+      <div class="form-group" style="flex:1;">
+        <label for="keyword">搜索关键词</label>
+        <input id="keyword" type="text" name="keyword" placeholder="例如：SaaS 企业管理软件、跨境电商" />
+      </div>
+      <div class="form-group" style="width:120px;">
+        <label for="max-results">结果数量</label>
+        <select id="max-results" name="max_results">
+          <option value="5">5 条</option><option value="10" selected>10 条</option>
+          <option value="15">15 条</option><option value="20">20 条</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div id="search-urls-panel" style="display:none;">
+    <div class="form-group">
+      <label for="urls-textarea">URL 列表（每行一个）</label>
+      <textarea id="urls-textarea" name="urls" rows="5" placeholder="https://example.com/about&#10;https://another.com/team"></textarea>
+    </div>
+  </div>
+  <div class="import-submit">
+    <button type="submit" class="btn btn-primary" id="search-submit">🔍 搜索并解析</button>
+  </div>
+</form>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); p.style.display = 'none'; });
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  var panel = document.getElementById('tab-' + tab);
+  panel.classList.add('active'); panel.style.display = 'block';
+  document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
+}
+function toggleSearchMode(mode) {
+  document.getElementById('search-mode-input').value = mode;
+  document.getElementById('search-keyword-panel').style.display = mode === 'keyword' ? 'block' : 'none';
+  document.getElementById('search-urls-panel').style.display = mode === 'urls' ? 'block' : 'none';
+}
+
+function setupDropZone(zoneId, inputId, type) {
+  var zone = document.getElementById(zoneId);
+  var input = document.getElementById(inputId);
+  if (!zone || !input) return;
+
+  zone.addEventListener('click', function(e) {
+    if (e.target.closest('button')) return;
+    input.click();
+  });
+  zone.addEventListener('dragover', function(e) { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', function(e) { e.preventDefault(); zone.classList.remove('drag-over'); });
+  zone.addEventListener('drop', function(e) {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    input.files = e.dataTransfer.files;
+    onFileChange(type);
+  });
+  input.addEventListener('change', function() { onFileChange(type); });
+}
+
+function onFileChange(type) {
+  if (type === 'csv') {
+    var input = document.getElementById('csv-file-input');
+    if (!input.files || !input.files.length) return;
+    var file = input.files[0];
+    document.getElementById('csv-selected-name').textContent = file.name;
+    document.getElementById('csv-selected-size').textContent = fmtSize(file.size);
+    document.getElementById('csv-selected-file').style.display = 'flex';
+    document.getElementById('csv-drop-zone').style.display = 'none';
+    document.getElementById('csv-submit').disabled = false;
+  } else if (type === 'doc') {
+    var input = document.getElementById('doc-file-input');
+    if (!input.files || !input.files.length) return;
+    renderDocFiles(input.files);
+    document.getElementById('doc-submit').disabled = false;
+  }
+}
+
+function clearFile(type) {
+  if (type === 'csv') {
+    document.getElementById('csv-file-input').value = '';
+    document.getElementById('csv-drop-zone').style.display = 'block';
+    document.getElementById('csv-selected-file').style.display = 'none';
+    document.getElementById('csv-submit').disabled = true;
+  } else if (type === 'doc') {
+    document.getElementById('doc-file-input').value = '';
+    document.getElementById('doc-drop-zone').style.display = 'block';
+    document.getElementById('doc-selected-files').style.display = 'none';
+    document.getElementById('doc-submit').disabled = true;
+  }
+}
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+function renderDocFiles(files) {
+  var c = document.getElementById('doc-selected-files');
+  var icons = {pdf:'📕',doc:'📘',docx:'📘',xls:'📗',xlsx:'📗',ppt:'📙',pptx:'📙',html:'🌐',htm:'🌐'};
+  var html = '';
+  Array.from(files).forEach(function(f) {
+    var ext = f.name.split('.').pop().toLowerCase();
+    var icon = icons[ext] || '📄';
+    html += '<div class="file-selected"><span class="icon">' + icon + '</span><div class="info"><div class="name">' + f.name + '</div><div class="size">' + fmtSize(f.size) + '</div></div></div>';
+  });
+  c.innerHTML = html; c.style.display = 'block';
+}
+
+setupDropZone('csv-drop-zone', 'csv-file-input', 'csv');
+setupDropZone('doc-drop-zone', 'doc-file-input', 'doc');
+
+function showInlineLoading(tabName, title, detail) {
+  var formEl = document.querySelector('#tab-' + tabName + ' .import-form');
+  if (!formEl) return;
+  formEl.style.display = 'none';
+  var container = document.getElementById('tab-' + tabName);
+  var existing = container.querySelector('.inline-loading');
+  if (existing) existing.remove();
+  var loadingHtml =
+    '<div class="inline-loading" style="background:var(--card);border-radius:var(--radius-xl);padding:var(--space-8) var(--space-6);box-shadow:var(--shadow-sm);border:1px solid var(--border);text-align:center;animation:fadeSlide 300ms ease;">' +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:var(--space-4);">' +
+        '<div class="inline-spinner" style="width:48px;height:48px;border:4px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:btn-spin 0.8s linear infinite;"></div>' +
+        '<div>' +
+          '<div class="inline-loading-title" style="font-weight:700;font-size:1.125rem;color:var(--foreground);margin-bottom:var(--space-2);">' + title + '</div>' +
+          '<div class="inline-loading-detail" style="font-size:0.875rem;color:var(--muted-foreground);">' + detail + '</div>' +
+        '</div>' +
+        '<div class="inline-loading-steps" style="display:none;width:100%;max-width:320px;margin-top:var(--space-2);"></div>' +
+        '<div class="inline-loading-bar-wrap" style="display:none;width:100%;max-width:320px;height:6px;background:var(--muted);border-radius:3px;overflow:hidden;margin-top:var(--space-2);">' +
+          '<div class="inline-loading-bar" style="height:100%;width:0%;background:var(--gradient-primary);border-radius:3px;transition:width 0.5s ease;"></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  container.insertAdjacentHTML('beforeend', loadingHtml);
+}
+
+function updateInlineLoading(tabName, title, step, total) {
+  var container = document.getElementById('tab-' + tabName);
+  if (!container) return;
+  var loading = container.querySelector('.inline-loading');
+  if (!loading) return;
+  if (title) loading.querySelector('.inline-loading-title').textContent = title;
+  if (step && total) {
+    var stepsEl = loading.querySelector('.inline-loading-steps');
+    stepsEl.style.display = 'block';
+    stepsEl.innerHTML = '<span style="font-size:0.8125rem;color:var(--muted-foreground);">步骤 ' + step + ' / ' + total + '</span>';
+    var barWrap = loading.querySelector('.inline-loading-bar-wrap');
+    barWrap.style.display = 'block';
+    loading.querySelector('.inline-loading-bar').style.width = Math.round((step/total)*100) + '%';
+  }
+}
+
+function showInlineResult(tabName, success, title, detail) {
+  var container = document.getElementById('tab-' + tabName);
+  if (!container) return;
+  var loading = container.querySelector('.inline-loading');
+  if (!loading) return;
+  var spinner = loading.querySelector('.inline-spinner');
+  if (spinner) spinner.style.display = 'none';
+  var titleEl = loading.querySelector('.inline-loading-title');
+  var detailEl = loading.querySelector('.inline-loading-detail');
+  titleEl.textContent = title;
+  titleEl.style.color = success ? 'var(--success)' : 'var(--destructive)';
+  detailEl.textContent = detail;
+  loading.querySelector('.inline-loading-bar-wrap').style.display = 'none';
+  loading.querySelector('.inline-loading-steps').style.display = 'none';
+  if (!success) {
+    var formEl = document.querySelector('#tab-' + tabName + ' .import-form');
+    setTimeout(function() {
+      loading.remove();
+      if (formEl) formEl.style.display = '';
+    }, 5000);
+  }
+}
+
+document.getElementById('csv-form').addEventListener('submit', function() {
+  showInlineLoading('csv', '正在导入...', '解析 CSV 文件中');
+});
+document.getElementById('doc-form').addEventListener('submit', function() {
+  showInlineLoading('document', '正在解析...', 'AI 正在提取线索信息');
+});
+document.getElementById('search-form').addEventListener('submit', function() {
+  var m = document.getElementById('search-mode-input').value;
+  showInlineLoading('search', m === 'keyword' ? '正在搜索...' : '正在抓取...', '正在提取线索信息');
+});
+
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  var jobId = params.get('job');
+  var tabParam = params.get('tab');
+
+  if (tabParam && ['csv', 'document', 'search'].indexOf(tabParam) !== -1) {
+    switchTab(tabParam);
+  }
+
+  if (!jobId) return;
+  var activeTab = tabParam || 'document';
+  if (['csv', 'document', 'search'].indexOf(activeTab) === -1) activeTab = 'document';
+  switchTab(activeTab);
+
+  showInlineLoading(activeTab, 'AI 正在处理...', '完成后自动跳转到预览页面');
+
+  function poll() {
+    fetch('/jobs/' + jobId).then(function(r) { return r.json(); }).then(function(j) {
+      var res = j.result || {};
+      if (res._step_label) {
+        updateInlineLoading(activeTab, res._step_label, res._step || 0, res._step_total || 0);
+      }
+      if (j.status === 'completed') {
+        showInlineResult(activeTab, true, '✅ 处理完成', '正在跳转到预览...');
+        setTimeout(function() { location.href = '/leads/import/result/' + jobId; }, 800);
+      } else if (j.status === 'failed') {
+        showInlineResult(activeTab, false, '❌ 处理失败', j.error || '未知错误');
+      } else { setTimeout(poll, 2000); }
+    }).catch(function() { setTimeout(poll, 4000); });
+  }
+  setTimeout(poll, 1500);
+})();
+</script>
+{% endblock %}

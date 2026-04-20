@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block body %}
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-5);">
+  <div>
+    <span style="font-size:0.875rem;color:var(--muted-foreground);">共 <strong>{{ users | length }}</strong> 个用户</span>
+  </div>
+</div>
+
+{# ── Create User Form ── #}
+{% if has_perm('users.create') %}
+<div class="card" style="margin-bottom:var(--space-5);">
+  <h3>添加用户</h3>
+  <form method="post" action="/users/create">
+    <div class="form-row">
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" name="username" placeholder="登录用户名" required />
+      </div>
+      <div class="form-group">
+        <label>显示名称</label>
+        <input type="text" name="display_name" placeholder="如：张三" />
+      </div>
+      <div class="form-group">
+        <label>密码</label>
+        <input type="password" name="password" placeholder="至少 6 位" required minlength="6" />
+      </div>
+      <div class="form-group">
+        <label>角色</label>
+        <select name="role">
+          {% for r in roles %}
+          <option value="{{ r }}" {{ 'selected' if r == 'sales' }}>{{ role_display[r] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">添加</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{# ── Users Table ── #}
+<div class="card" style="padding:0;overflow:hidden;">
+  <table style="margin:0;">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>用户名</th>
+        <th>显示名称</th>
+        <th>角色</th>
+        <th>状态</th>
+        <th>创建时间</th>
+        {% if has_perm('users.edit') %}<th>操作</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr style="{{ 'opacity:0.5;' if not u.is_active }}">
+        <td>{{ u.id }}</td>
+        <td style="font-weight:600;">{{ u.username }}</td>
+        <td>{{ u.display_name }}</td>
+        <td>
+          {% if has_perm('users.edit') %}
+          <form method="post" action="/users/{{ u.id }}/role" style="display:inline;" data-no-loading>
+            <select name="role" onchange="this.form.submit()" style="padding:2px 8px;font-size:0.8125rem;border-radius:var(--radius-sm);">
+              {% for r in roles %}
+              <option value="{{ r }}" {{ 'selected' if r == u.role }}>{{ role_display[r] }}</option>
+              {% endfor %}
+            </select>
+          </form>
+          {% else %}
+          <span class="badge badge-plan-pro">{{ role_display.get(u.role, u.role) }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if u.is_active %}
+          <span style="color:var(--success);font-size:0.8125rem;">● 正常</span>
+          {% else %}
+          <span style="color:var(--destructive);font-size:0.8125rem;">● 已禁用</span>
+          {% endif %}
+        </td>
+        <td style="font-size:0.8125rem;color:var(--muted-foreground);">{{ u.created_at[:10] if u.created_at else '' }}</td>
+        {% if has_perm('users.edit') %}
+        <td>
+          <form method="post" action="/users/{{ u.id }}/toggle" style="display:inline;" data-no-loading>
+            <button type="submit" class="btn btn-ghost btn-sm">
+              {{ '禁用' if u.is_active else '启用' }}
+            </button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ── Permission Matrix ── #}
+<div class="card" style="margin-top:var(--space-5);">
+  <h3>权限矩阵</h3>
+  <div style="overflow-x:auto;">
+    <table style="font-size:0.75rem;margin:0;">
+      <thead>
+        <tr>
+          <th>权限</th>
+          {% for r in roles %}
+          <th style="text-align:center;">{{ role_display[r] }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% set all_perms = ['dashboard.view','accounts.view','accounts.edit','leads.view','leads.import','leads.delete','campaigns.view','campaigns.create','campaigns.generate','drafts.view','drafts.edit','drafts.approve','signals.view','signals.scan','signals.manage','email.view','email.generate','stats.view','users.view','users.create','users.edit'] %}
+        {% for perm in all_perms %}
+        <tr>
+          <td><code>{{ perm }}</code></td>
+          {% for r in roles %}
+          <td style="text-align:center;">
+            {% if r == 'super_admin' %}
+            <span style="color:var(--success);">✓</span>
+            {% else %}
+            {% set perms = {'admin':['dashboard.view','accounts.view','accounts.edit','leads.view','leads.import','leads.delete','campaigns.view','campaigns.create','campaigns.edit','campaigns.generate','drafts.view','drafts.edit','drafts.approve','signals.view','signals.scan','signals.manage','email.view','email.generate','stats.view','users.view','users.create','users.edit'],'manager':['dashboard.view','leads.view','leads.import','campaigns.view','campaigns.create','campaigns.edit','campaigns.generate','drafts.view','drafts.edit','drafts.approve','signals.view','signals.scan','signals.manage','email.view','email.generate','stats.view'],'sales':['dashboard.view','leads.view','leads.import','campaigns.view','drafts.view','drafts.edit','signals.view','email.view','email.generate','stats.view'],'viewer':['dashboard.view','leads.view','campaigns.view','drafts.view','signals.view','stats.view']} %}
+            {% if perm in perms.get(r, []) %}
+            <span style="color:var(--success);">✓</span>
+            {% else %}
+            <span style="color:var(--border-strong);">–</span>
+            {% endif %}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

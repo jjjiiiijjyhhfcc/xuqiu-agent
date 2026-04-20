@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: sales-copilot
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn agent_app.web_app:app --host 0.0.0.0 --port $PORT --app-dir src
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src/src
+      - key: APP_ENV
+        value: production
+      - key: AGENT_DB_PATH
+        value: ./data/agent.db
+      - key: API_KEY
+        sync: false
+      - key: API_BASE
+        sync: false
+      - key: MODEL
+        sync: false

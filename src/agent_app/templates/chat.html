@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.chat-layout{display:flex;height:calc(100vh - 160px);gap:0;margin:calc(-1*var(--space-4)) calc(-1*var(--space-6))}
+.chat-sidebar{width:260px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.chat-sidebar-header{padding:var(--space-4);border-bottom:1px solid var(--border)}
+.chat-sidebar-list{flex:1;overflow-y:auto;padding:var(--space-2)}
+.conv-item{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius);cursor:pointer;font-size:.8125rem;color:var(--foreground);transition:all 100ms;margin-bottom:2px}
+.conv-item:hover{background:var(--muted)}.conv-item.active{background:#eef2ff;color:var(--accent);font-weight:600}
+.conv-item .title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv-item .del-btn{opacity:0;color:var(--muted-foreground);background:none;border:none;cursor:pointer;padding:2px}
+.conv-item:hover .del-btn{opacity:1}
+.chat-main{flex:1;display:flex;flex-direction:column;min-width:0;padding:var(--space-4) var(--space-6)}
+.chat-messages{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-4);padding-bottom:var(--space-4)}
+.msg{display:flex;gap:var(--space-3)}.msg.user{flex-direction:row-reverse}
+.msg-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.875rem;flex-shrink:0}
+.msg.user .msg-avatar{background:var(--accent);color:#fff}.msg.assistant .msg-avatar{background:var(--muted)}
+.msg-body{max-width:80%;min-width:300px}
+.msg-content{padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);font-size:.9375rem;line-height:1.7;word-break:break-word}
+.msg.user .msg-content{background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant .msg-content{background:var(--card);border:1px solid var(--border);border-bottom-left-radius:4px}
+/* Step chain */
+.step-chain{margin-top:var(--space-3);border-left:2px solid var(--border);margin-left:12px;padding-left:16px}
+.step-node{position:relative;margin-bottom:var(--space-2);font-size:.8125rem}
+.step-node::before{content:'';position:absolute;left:-21px;top:8px;width:10px;height:10px;border-radius:50%;border:2px solid var(--border);background:var(--card)}
+.step-node.done::before{border-color:var(--success);background:var(--success)}
+.step-node.active::before{border-color:var(--accent);background:var(--accent);box-shadow:0 0 8px rgba(99,102,241,.4)}
+.step-node.error::before{border-color:var(--destructive);background:var(--destructive)}
+.step-header{display:flex;align-items:center;gap:var(--space-2);cursor:pointer;padding:6px 10px;border-radius:var(--radius);transition:background .1s}
+.step-header:hover{background:var(--muted)}
+.step-icon{font-size:.875rem;flex-shrink:0}
+.step-label{flex:1;font-weight:500;color:var(--foreground)}
+.step-node.active .step-label{color:var(--accent)}
+.step-node.done .step-label{color:var(--success)}
+.step-toggle{font-size:.625rem;color:var(--muted-foreground);transition:transform .2s;padding:2px}
+.step-detail{display:none;margin:4px 0 8px 28px;padding:var(--space-2) var(--space-3);background:var(--muted);border-radius:var(--radius);font-size:.75rem;line-height:1.6;color:var(--muted-foreground);max-height:200px;overflow-y:auto}
+.step-detail.open{display:block}
+.step-detail-label{font-weight:600;color:var(--foreground);margin-bottom:2px}
+.step-detail code{background:var(--card);padding:1px 4px;border-radius:3px;font-size:.6875rem;word-break:break-all}
+/* Final answer */
+.final-answer{margin-top:var(--space-3);padding:var(--space-4);background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);font-size:.9375rem;line-height:1.7}
+/* Input */
+.chat-input-area{display:flex;gap:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border)}
+.chat-input-area input{flex:1;padding:var(--space-3) var(--space-4);border:2px solid var(--border);border-radius:var(--radius-lg);font-size:.9375rem;background:var(--card);font-family:var(--font-sans)}
+.chat-input-area input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.12)}
+.chat-input-area button{padding:var(--space-3) var(--space-5);background:var(--accent);color:#fff;border:none;border-radius:var(--radius-lg);font-weight:600;cursor:pointer;font-family:var(--font-sans)}
+.chat-input-area button:disabled{opacity:.5}
+.chat-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted-foreground)}
+.chat-hints{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-4);justify-content:center}
+.hint-btn{padding:6px 14px;border:1px solid var(--border);border-radius:9999px;background:var(--card);font-size:.8125rem;cursor:pointer;color:var(--muted-foreground);transition:all .15s;font-family:var(--font-sans)}
+.hint-btn:hover{border-color:var(--accent);color:var(--accent)}
+@media(max-width:768px){.chat-sidebar{display:none}.chat-layout{margin:0}}
+</style>
+
+<div class="chat-layout">
+  <div class="chat-sidebar">
+    <div class="chat-sidebar-header">
+      <button onclick="newConversation()" class="btn btn-primary" style="width:100%;font-size:.875rem;">＋ 新对话</button>
+    </div>
+    <div class="chat-sidebar-list" id="convList">
+      {% for c in conversations %}
+      <div class="conv-item {{ 'active' if c.id == active_conv_id }}" onclick="switchConv({{ c.id }})" data-id="{{ c.id }}">
+        <span class="title">{{ c.title }}</span>
+        <button class="del-btn" onclick="event.stopPropagation();deleteConv({{ c.id }})">✕</button>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="chat-main">
+    <div class="chat-messages" id="chatMessages">
+      {% if messages %}
+        {% for m in messages %}
+        <div class="msg {{ m.role }}">
+          <div class="msg-avatar">{{ '👤' if m.role == 'user' else '🤖' }}</div>
+          <div class="msg-body">
+            {% if m.role == 'user' %}
+            <div class="msg-content">{{ m.content | nl2br }}</div>
+            {% else %}
+              {% if m.steps_json %}
+              <div class="step-chain">
+                {% for s in m.steps_json | from_json %}
+                <div class="step-node done">
+                  <div class="step-header" onclick="this.nextElementSibling.classList.toggle('open')">
+                    <span class="step-icon">{{ '🔧' if s.action and s.action != 'final_answer' else '💭' if s.thought else '✅' }}</span>
+                    <span class="step-label">{{ s.action or '思考' }}{% if s.action_input %} · {{ s.action_input[:30] }}{% endif %}</span>
+                    <span class="step-toggle">▶</span>
+                  </div>
+                  <div class="step-detail">
+                    {% if s.thought %}<div class="step-detail-label">💭 思考</div><div>{{ s.thought }}</div>{% endif %}
+                    {% if s.action_input %}<div class="step-detail-label" style="margin-top:6px">📥 输入</div><div><code>{{ s.action_input[:200] }}</code></div>{% endif %}
+                    {% if s.observation %}<div class="step-detail-label" style="margin-top:6px">📋 结果</div><div>{{ s.observation[:300] }}{% if s.observation|length > 300 %}...{% endif %}</div>{% endif %}
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+              <div class="final-answer">{{ m.content | md }}</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="chat-empty" id="chatEmpty">
+        <div style="font-size:3rem;margin-bottom:var(--space-3);opacity:.5">✨</div>
+        <div style="font-size:1.125rem;font-weight:600;color:var(--foreground);margin-bottom:4px">Sales Copilot AI</div>
+        <div>查询数据、执行操作、分析情报</div>
+        <div class="chat-hints">
+          <button class="hint-btn" onclick="sendHint('系统整体统计')">📊 统计</button>
+          <button class="hint-btn" onclick="sendHint('线索库有多少条')">📋 线索</button>
+          <button class="hint-btn" onclick="sendHint('最近的情报信号')">📡 情报</button>
+          <button class="hint-btn" onclick="sendHint('有哪些营销活动')">🚀 活动</button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    <div class="chat-input-area">
+      <input type="text" id="chatInput" placeholder="输入问题..." autocomplete="off"/>
+      <button id="chatSend" onclick="sendMessage()">发送</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var CID = {{ active_conv_id or 'null' }};
+var inp = document.getElementById('chatInput');
+var msgs = document.getElementById('chatMessages');
+var btn = document.getElementById('chatSend');
+inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendMessage()}});
+function sb(){msgs.scrollTop=msgs.scrollHeight}sb();
+function sendHint(t){inp.value=t;sendMessage()}
+function newConversation(){location.href='/chat'}
+function switchConv(id){location.href='/chat?c='+id}
+function deleteConv(id){if(!confirm('删除？'))return;fetch('/chat/conversations/'+id,{method:'DELETE'}).then(function(){if(id===CID)location.href='/chat';else document.querySelector('[data-id="'+id+'"]').remove()})}
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function fmt(t){return esc(t).replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}
+
+function sendMessage(){
+  var text=inp.value.trim();if(!text)return;
+  inp.value='';btn.disabled=true;
+  var e=document.getElementById('chatEmpty');if(e)e.remove();
+  // User bubble
+  var ud=document.createElement('div');ud.className='msg user';
+  ud.innerHTML='<div class="msg-avatar">👤</div><div class="msg-body"><div class="msg-content">'+esc(text)+'</div></div>';
+  msgs.appendChild(ud);sb();
+  // AI bubble with live chain
+  var ad=document.createElement('div');ad.className='msg assistant';
+  ad.innerHTML='<div class="msg-avatar">🤖</div><div class="msg-body"><div class="step-chain" id="liveChain"></div><div class="final-answer" id="liveAnswer" style="color:var(--muted-foreground)">思考中...</div></div>';
+  msgs.appendChild(ad);sb();
+
+  fetch('/chat/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,conversation_id:CID})})
+  .then(function(r){
+    var rd=r.body.getReader(),dc=new TextDecoder(),buf='';
+    function pump(){rd.read().then(function(r){
+      if(r.done){btn.disabled=false;inp.focus();return}
+      buf+=dc.decode(r.value,{stream:true});
+      var ls=buf.split('\n');buf=ls.pop();
+      ls.forEach(function(l){if(l.startsWith('data: '))try{onSSE(JSON.parse(l.substring(6)))}catch(e){}});
+      pump();
+    })}pump();
+  }).catch(function(){document.getElementById('liveAnswer').innerHTML='❌ 网络错误';btn.disabled=false});
+}
+
+var stepCounter=0;
+function onSSE(d){
+  var chain=document.getElementById('liveChain');
+  var ans=document.getElementById('liveAnswer');
+  if(d.type==='start'){
+    stepCounter=0;
+    if(!CID&&d.conversation_id){CID=d.conversation_id;history.replaceState(null,'','/chat?c='+CID)}
+  } else if(d.type==='step'){
+    // Mark previous active as done
+    chain.querySelectorAll('.step-node.active').forEach(function(n){n.className='step-node done'});
+    stepCounter++;
+    var node=document.createElement('div');node.className='step-node active';node.id='liveStep'+stepCounter;
+    node.innerHTML='<div class="step-header" onclick="this.nextElementSibling.classList.toggle(\'open\')"><span class="step-icon">🧠</span><span class="step-label">'+esc(d.label)+'</span><span class="step-toggle">▶</span></div><div class="step-detail"><em>等待详细结果...</em></div>';
+    chain.appendChild(node);
+    ans.textContent=d.label;
+    sb();
+  } else if(d.type==='step_detail'){
+    // Fill in the detail for this step
+    var sn=d.step;
+    var el=document.getElementById('liveStep'+sn);
+    if(!el)return;
+    // Update icon
+    var icon=el.querySelector('.step-icon');
+    if(d.action&&d.action!=='final_answer')icon.textContent='🔧';
+    else if(d.action==='final_answer')icon.textContent='✅';
+    // Update label
+    var lbl=el.querySelector('.step-label');
+    if(d.action&&d.action!=='final_answer')lbl.textContent=d.action+(d.action_input?' · '+d.action_input.substring(0,30):'');
+    // Fill detail
+    var det=el.querySelector('.step-detail');
+    var html='';
+    if(d.thought)html+='<div class="step-detail-label">💭 思考</div><div>'+esc(d.thought)+'</div>';
+    if(d.action_input)html+='<div class="step-detail-label" style="margin-top:6px">📥 输入</div><div><code>'+esc(d.action_input).substring(0,200)+'</code></div>';
+    if(d.observation)html+='<div class="step-detail-label" style="margin-top:6px">📋 结果</div><div>'+esc(d.observation).substring(0,400)+'</div>';
+    if(html)det.innerHTML=html;
+    sb();
+  } else if(d.type==='done'||d.type==='error'){
+    chain.querySelectorAll('.step-node.active').forEach(function(n){n.className='step-node done'});
+    // Add final ✅ node
+    var fin=document.createElement('div');fin.className='step-node done';
+    fin.innerHTML='<div class="step-header"><span class="step-icon">✅</span><span class="step-label" style="color:var(--success)">分析完成</span></div>';
+    chain.appendChild(fin);
+    chain.id='';
+    // Show final answer AFTER the chain
+    ans.innerHTML=fmt(d.reply||'');
+    ans.style.color='';ans.id='';
+    btn.disabled=false;inp.focus();sb();
+    // Update sidebar
+    if(d.conversation_id&&!document.querySelector('[data-id="'+d.conversation_id+'"]')){
+      var list=document.getElementById('convList');
+      var it=document.createElement('div');it.className='conv-item active';it.dataset.id=d.conversation_id;
+      it.onclick=function(){switchConv(d.conversation_id)};
+      it.innerHTML='<span class="title">'+esc((d.reply||'').substring(0,25))+'</span>';
+      list.prepend(it);
+    }
+  }
+}
+</script>
+{% endblock %}

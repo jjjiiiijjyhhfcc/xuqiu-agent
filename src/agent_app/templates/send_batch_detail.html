@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+  <a href="/campaigns/{{ campaign_id }}/send" class="btn btn-ghost btn-sm">← 返回发送页</a>
+  <h2 style="margin:0;">发送批次 #{{ batch.id }} · {{ send_type_label }}</h2>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;">
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:1.5rem;font-weight:700;">{{ batch.total_count }}</div>
+    <div style="font-size:.75rem;color:var(--muted-foreground);">总计</div>
+  </div>
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:1.5rem;font-weight:700;color:var(--success);">{{ batch.sent_count }}</div>
+    <div style="font-size:.75rem;color:var(--muted-foreground);">成功</div>
+  </div>
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:1.5rem;font-weight:700;color:var(--destructive);">{{ batch.failed_count }}</div>
+    <div style="font-size:.75rem;color:var(--muted-foreground);">失败</div>
+  </div>
+  <div class="card" style="padding:16px;text-align:center;">
+    <div style="font-size:1.5rem;font-weight:700;">{{ batch.skipped_count }}</div>
+    <div style="font-size:.75rem;color:var(--muted-foreground);">跳过</div>
+  </div>
+</div>
+
+{% if batch.failed_count > 0 and batch.status == 'completed' %}
+<form method="post" action="/campaigns/{{ campaign_id }}/send/retry/{{ batch.id }}"
+      onsubmit="return confirm('重试 {{ batch.failed_count }} 封失败邮件？')"
+      style="margin-bottom:16px;">
+  <button type="submit" class="btn btn-warning btn-sm">🔄 重试失败的 {{ batch.failed_count }} 封</button>
+</form>
+{% endif %}
+
+<div class="card" style="padding:24px;">
+  <table class="table" style="width:100%;font-size:.875rem;">
+    <thead>
+      <tr>
+        <th>公司</th>
+        <th>收件人</th>
+        <th>主题</th>
+        <th>状态</th>
+        <th>发送时间</th>
+        <th>错误</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in logs %}
+      <tr>
+        <td>{{ l.company }}</td>
+        <td>
+          <div>{{ l.to_name or '-' }}</div>
+          <div style="font-size:.75rem;color:var(--muted-foreground);">{{ l.to_email }}</div>
+        </td>
+        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ l.subject }}</td>
+        <td>
+          {% if l.status == 'sent' %}
+            <span style="color:var(--success);">✅ 已发送</span>
+          {% elif l.status == 'failed' %}
+            <span style="color:var(--destructive);">❌ 失败</span>
+          {% elif l.status == 'skipped' %}
+            <span style="color:var(--muted-foreground);">⏭ 跳过</span>
+          {% else %}
+            <span style="color:var(--accent);">⏳ 待发送</span>
+          {% endif %}
+        </td>
+        <td style="font-size:.75rem;">{{ (l.sent_at or '')[:16] }}</td>
+        <td style="font-size:.75rem;color:var(--destructive);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          {{ l.error_message or '' }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

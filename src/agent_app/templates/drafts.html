@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs">
+  <a href="/campaigns">营销活动</a> / {{ campaign_name }}
+</nav>
+{% endblock %}
+{% block body %}
+
+{% set angle_icons = {'problem-led':'🎯','social-proof-led':'⭐','offer-led':'🎁'} %}
+{% set angle_labels = {'problem-led':'痛点切入','social-proof-led':'案例驱动','offer-led':'优惠吸引'} %}
+
+{# ── 统计卡片 ── #}
+<div class="dash-metrics" style="margin-bottom:var(--space-4);">
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ drafts|length }}</span>
+    <span class="dash-metric-label">总草稿</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value" style="color:var(--success);">{{ approved_cnt }}</span>
+    <span class="dash-metric-label">✅ 已审批</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value" style="color:var(--destructive);">{{ blocked_cnt }}</span>
+    <span class="dash-metric-label">❌ 已拒绝</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value" style="color:var(--accent);">{{ pending_cnt }}</span>
+    <span class="dash-metric-label">⏳ 待审核</span>
+  </div>
+</div>
+
+{# ── 操作栏 ── #}
+<div class="card" style="padding:var(--space-3) var(--space-4);margin-bottom:var(--space-4);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;">
+  {% if has_plan %}
+  <form method="post" action="/campaigns/{{ campaign_id }}/generate" style="display:flex;gap:var(--space-2);align-items:center;" data-no-loading>
+    <select name="mode" class="input" style="width:auto;padding:6px 12px;font-size:.8125rem;">
+      <option value="review">人工审核模式</option>
+      <option value="auto">自动审批模式</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm" onclick="showPageLoading('🤖 正在生成个性化邮件...')">
+      ✨ 生成草稿
+    </button>
+  </form>
+  {% else %}
+  <span style="font-size:.8125rem;color:var(--warning);">⚠️ 活动尚未规划策略，请先创建活动</span>
+  {% endif %}
+
+  <div style="margin-left:auto;display:flex;gap:var(--space-2);">
+    {% if drafts %}
+    <form method="post" action="/campaigns/{{ campaign_id }}/approve-all" style="display:inline;">
+      <button type="submit" class="btn btn-sm" style="background:var(--success);color:#fff;" onclick="return confirm('将 {{ pending_cnt }} 条待审草稿全部通过？')">
+        ✅ 全部审批
+      </button>
+    </form>
+    <a href="/campaigns/{{ campaign_id }}/send" class="btn btn-sm" style="background:var(--accent);color:#fff;">📧 发送邮件</a>
+    <a href="/campaigns/{{ campaign_id }}/export" class="btn btn-ghost btn-sm">📥 导出</a>
+    {% endif %}
+    <a href="/campaigns/{{ campaign_id }}" class="btn btn-ghost btn-sm">⚙️ 活动设置</a>
+    <a href="/campaigns/{{ campaign_id }}/reply-stats" class="btn btn-ghost btn-sm">💬 回复</a>
+    <a href="/campaigns/{{ campaign_id }}/performance" class="btn btn-ghost btn-sm">📊 分析</a>
+  </div>
+</div>
+
+{# ── 草稿列表 ── #}
+{% if drafts %}
+<div style="display:flex;flex-direction:column;gap:8px;">
+{% for r in drafts %}
+  {% set bg = 'var(--success-bg)' if r.status=='approved' else ('rgba(239,68,68,.06)' if r.status=='blocked' else 'var(--card)') %}
+  {% set border_color = 'var(--success)' if r.status=='approved' else ('var(--destructive)' if r.status=='blocked' else 'var(--border)') %}
+  <a href="/drafts/{{ r.id }}" style="text-decoration:none;color:inherit;display:block;">
+    <div style="display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-4);background:{{ bg }};border:1px solid {{ border_color }};border-radius:var(--radius);transition:all .15s;" onmouseover="this.style.boxShadow='var(--shadow)'" onmouseout="this.style.boxShadow='none'">
+      {# 状态图标 #}
+      <div style="font-size:1.25rem;flex-shrink:0;">
+        {% if r.status == 'approved' %}✅{% elif r.status == 'blocked' %}❌{% else %}📝{% endif %}
+      </div>
+      {# 公司+主题 #}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:600;font-size:.9375rem;">{{ r.company }}</div>
+        <div style="font-size:.8125rem;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ r.subject }}</div>
+      </div>
+      {# 策略标签 #}
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <span style="font-size:.6875rem;padding:2px 8px;border-radius:var(--radius-full);background:var(--muted);white-space:nowrap;">
+          {{ angle_icons.get(r.strategy_angle,'📋') }} {{ angle_labels.get(r.strategy_angle, r.strategy_angle) }}
+        </span>
+        <span style="font-size:.6875rem;padding:2px 8px;border-radius:var(--radius-full);background:var(--muted);font-weight:600;">
+          {{ r.variant }}
+        </span>
+      </div>
+    </div>
+  </a>
+{% endfor %}
+</div>
+{% else %}
+<div style="text-align:center;padding:50px 20px;color:var(--muted-foreground);">
+  <div style="font-size:2.5rem;margin-bottom:var(--space-3);opacity:.4;">📝</div>
+  <p style="font-weight:600;color:var(--foreground);margin-bottom:4px;">还没有草稿</p>
+  <p>点击上方「✨ 生成草稿」让 AI 为每个线索创建个性化邮件</p>
+</div>
+{% endif %}
+{% endblock %}

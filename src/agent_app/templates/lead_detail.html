@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs"><a href="/leads">线索库</a> / {{ lead.company }}</nav>
+{% endblock %}
+{% block body %}
+
+<div style="display:grid;grid-template-columns:1fr 340px;gap:var(--space-4);align-items:start;">
+
+{# ══ 左侧：编辑表单 ══ #}
+<div>
+  {% if suppressed %}
+  <div style="padding:var(--space-3) var(--space-4);background:rgba(239,68,68,.06);border:1px solid var(--destructive);border-radius:var(--radius);margin-bottom:var(--space-4);display:flex;align-items:center;justify-content:space-between;">
+    <span style="font-size:.875rem;">🚫 此线索已被抑制，不会出现在新的邮件草稿中</span>
+    <form method="post" action="/leads/{{ lead.id }}/unsuppress" style="display:inline;">
+      <button class="btn btn-sm" style="background:var(--warning);color:#fff;">取消抑制</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/leads/{{ lead.id }}/edit">
+    {# 公司基本信息 #}
+    <div class="card" style="padding:var(--space-5);margin-bottom:var(--space-4);">
+      <h3 style="margin-top:0;display:flex;align-items:center;gap:8px;">🏢 公司信息</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);">
+        <div class="form-group"><label>公司名称 *</label>
+          <input type="text" name="company" value="{{ lead.company or '' }}" required /></div>
+        <div class="form-group"><label>网址</label>
+          <input type="url" name="website" value="{{ lead.website or '' }}" placeholder="https://..." /></div>
+        <div class="form-group"><label>行业</label>
+          <input type="text" name="industry" value="{{ lead.industry or '' }}" placeholder="如：SaaS、电商" /></div>
+        <div class="form-group"><label>商业模式</label>
+          <input type="text" name="business_model" value="{{ lead.business_model or '' }}" placeholder="B2B / B2C / B2B2C" /></div>
+        <div class="form-group"><label>员工规模</label>
+          <input type="text" name="employee_size" value="{{ lead.employee_size or '' }}" placeholder="如：50-200人" /></div>
+        <div class="form-group"><label>营收规模</label>
+          <input type="text" name="revenue" value="{{ lead.revenue or '' }}" placeholder="如：千万级" /></div>
+        <div class="form-group"><label>成立年份</label>
+          <input type="text" name="founding_year" value="{{ lead.founding_year or '' }}" placeholder="如：2020" /></div>
+      </div>
+    </div>
+
+    {# 联系方式（重点突出） #}
+    <div class="card" style="padding:var(--space-5);margin-bottom:var(--space-4);border-left:3px solid var(--accent);">
+      <h3 style="margin-top:0;display:flex;align-items:center;gap:8px;">📇 联系方式</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);">
+        <div class="form-group"><label>👤 联系人姓名</label>
+          <input type="text" name="contact_name" value="{{ lead.contact_name or '' }}" placeholder="张三" /></div>
+        <div class="form-group"><label>💼 职位</label>
+          <input type="text" name="contact_title" value="{{ lead.contact_title or '' }}" placeholder="市场总监" /></div>
+        <div class="form-group"><label>📧 邮箱</label>
+          <input type="email" name="email" value="{{ lead.email or '' }}" placeholder="name@company.com" style="{% if lead.email %}border-color:var(--success);{% endif %}" /></div>
+        <div class="form-group"><label>📱 电话</label>
+          <input type="tel" name="phone" value="{{ lead.phone or '' }}" placeholder="+86 138xxxx" style="{% if lead.phone %}border-color:var(--success);{% endif %}" /></div>
+        <div class="form-group"><label>🔗 LinkedIn</label>
+          <input type="url" name="linkedin" value="{{ lead.linkedin or '' }}" placeholder="https://linkedin.com/in/..." /></div>
+        <div class="form-group"><label>🐦 Twitter</label>
+          <input type="url" name="twitter" value="{{ lead.twitter or '' }}" placeholder="https://twitter.com/..." /></div>
+      </div>
+    </div>
+
+    {# 地址信息 #}
+    <div class="card" style="padding:var(--space-5);margin-bottom:var(--space-4);">
+      <h3 style="margin-top:0;display:flex;align-items:center;gap:8px;">📍 地址信息</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:var(--space-3);">
+        <div class="form-group"><label>国家</label>
+          <input type="text" name="country" value="{{ lead.country or '' }}" placeholder="中国" /></div>
+        <div class="form-group"><label>城市</label>
+          <input type="text" name="city" value="{{ lead.city or '' }}" placeholder="深圳" /></div>
+        <div class="form-group"><label>详细地址</label>
+          <input type="text" name="address" value="{{ lead.address or '' }}" placeholder="南山区xx路xx号" /></div>
+      </div>
+    </div>
+
+    {# 销售洞察 #}
+    <div class="card" style="padding:var(--space-5);margin-bottom:var(--space-4);">
+      <h3 style="margin-top:0;display:flex;align-items:center;gap:8px;">💡 销售洞察</h3>
+      <div class="form-group"><label>痛点</label>
+        <textarea name="pain_point" rows="2" style="width:100%;" placeholder="该公司可能面临的问题...">{{ lead.pain_point or '' }}</textarea></div>
+      <div class="form-group"><label>备注</label>
+        <textarea name="notes" rows="3" style="width:100%;" placeholder="其他有用信息、近期动态...">{{ lead.notes or '' }}</textarea></div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">💾 保存修改</button>
+  </form>
+</div>
+
+{# ══ 右侧：信息卡片 ══ #}
+<div style="display:flex;flex-direction:column;gap:var(--space-3);">
+
+  {# 联系方式速览 #}
+  <div class="card" style="padding:var(--space-4);">
+    <h4 style="margin-top:0;font-size:.875rem;">📇 联系速览</h4>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:.875rem;">
+      {% if lead.contact_name %}
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="width:24px;text-align:center;">👤</span>
+        <span style="font-weight:600;">{{ lead.contact_name }}</span>
+        {% if lead.contact_title %}<span style="color:var(--muted-foreground);font-size:.75rem;">{{ lead.contact_title }}</span>{% endif %}
+      </div>
+      {% endif %}
+
+      {% if lead.email %}
+      <a href="mailto:{{ lead.email }}" style="display:flex;align-items:center;gap:8px;color:var(--accent);text-decoration:none;" title="点击发送邮件">
+        <span style="width:24px;text-align:center;">📧</span>
+        <span style="font-weight:500;">{{ lead.email }}</span>
+      </a>
+      {% else %}
+      <div style="display:flex;align-items:center;gap:8px;color:var(--muted-foreground);">
+        <span style="width:24px;text-align:center;">📧</span><span>未填写邮箱</span>
+      </div>
+      {% endif %}
+
+      {% if lead.phone %}
+      <a href="tel:{{ lead.phone }}" style="display:flex;align-items:center;gap:8px;color:var(--foreground);text-decoration:none;" title="点击拨打">
+        <span style="width:24px;text-align:center;">📱</span>
+        <span style="font-weight:500;">{{ lead.phone }}</span>
+      </a>
+      {% else %}
+      <div style="display:flex;align-items:center;gap:8px;color:var(--muted-foreground);">
+        <span style="width:24px;text-align:center;">📱</span><span>未填写电话</span>
+      </div>
+      {% endif %}
+
+      {% if lead.linkedin %}
+      <a href="{{ lead.linkedin }}" target="_blank" style="display:flex;align-items:center;gap:8px;color:var(--accent);text-decoration:none;">
+        <span style="width:24px;text-align:center;">🔗</span><span>LinkedIn</span>
+      </a>
+      {% endif %}
+      {% if lead.twitter %}
+      <a href="{{ lead.twitter }}" target="_blank" style="display:flex;align-items:center;gap:8px;color:var(--accent);text-decoration:none;">
+        <span style="width:24px;text-align:center;">🐦</span><span>Twitter</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {# 数据完整度 #}
+  {% set fields_filled = [lead.email, lead.phone, lead.contact_name, lead.industry, lead.city, lead.pain_point] | select | list | length %}
+  {% set completeness = (fields_filled * 100 / 6) | round | int %}
+  <div class="card" style="padding:var(--space-4);">
+    <h4 style="margin-top:0;font-size:.875rem;">📊 数据完整度</h4>
+    <div style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:8px;">
+      <div style="flex:1;height:6px;background:var(--muted);border-radius:3px;overflow:hidden;">
+        <div style="height:100%;width:{{ completeness }}%;background:{{ 'var(--success)' if completeness >= 80 else ('var(--warning)' if completeness >= 50 else 'var(--destructive)') }};border-radius:3px;transition:width .3s;"></div>
+      </div>
+      <span style="font-weight:700;font-size:.875rem;">{{ completeness }}%</span>
+    </div>
+    <div style="font-size:.75rem;color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:4px;">
+      {% for field, label, icon in [('email','邮箱','📧'),('phone','电话','📱'),('contact_name','联系人','👤'),('industry','行业','🏭'),('city','城市','📍'),('pain_point','痛点','💡')] %}
+      <span style="padding:2px 6px;border-radius:var(--radius-full);{% if lead[field] %}background:var(--success-bg);color:var(--success-foreground);{% else %}background:var(--muted);{% endif %}">
+        {{ icon }} {{ label }}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# 企业补全 #}
+  {% if enrichment %}
+  <div class="card" style="padding:var(--space-4);">
+    <h4 style="margin-top:0;font-size:.875rem;">🤖 AI 补全信息</h4>
+    <div style="font-size:.8125rem;display:flex;flex-direction:column;gap:4px;color:var(--muted-foreground);">
+      {% for key, label in [("company_size","规模"),("financing_stage","融资"),("location","所在地"),("business_description","主营业务"),("employee_growth","人员动态"),("recent_news","近期动态")] %}
+        {% if enrichment[key] %}<div><strong>{{ label }}:</strong> {{ enrichment[key] }}</div>{% endif %}
+      {% endfor %}
+      {% if enrichment.enrichment_source %}<div style="font-size:.6875rem;margin-top:4px;">来源: {{ enrichment.enrichment_source }}</div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <a href="/leads" class="btn btn-ghost btn-sm" style="text-align:center;">← 返回线索库</a>
+</div>
+
+</div>
+{% endblock %}

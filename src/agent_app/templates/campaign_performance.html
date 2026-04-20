@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs">
+  <a href="/campaigns">营销活动</a> / <a href="/campaigns/{{ campaign_id }}/drafts">活动 {{ campaign_id }}</a> / 效果分析
+</nav>
+{% endblock %}
+{% block body %}
+
+{% if performance and performance.total_drafts is defined %}
+{# ── 核心指标 ── #}
+<div class="card">
+  <h2>活动概览</h2>
+  <div class="perf-metrics">
+    <div class="perf-metric">
+      <span class="perf-metric-value">{{ performance.total_drafts }}</span>
+      <span class="perf-metric-label">草稿总数</span>
+    </div>
+    <div class="perf-metric">
+      <span class="perf-metric-value perf-metric-success">{{ performance.approved }}</span>
+      <span class="perf-metric-label">已审批</span>
+    </div>
+    <div class="perf-metric">
+      <span class="perf-metric-value perf-metric-danger">{{ performance.blocked }}</span>
+      <span class="perf-metric-label">被阻止</span>
+    </div>
+    <div class="perf-metric">
+      <span class="perf-metric-value perf-metric-muted">{{ performance.draft }}</span>
+      <span class="perf-metric-label">待处理</span>
+    </div>
+    <div class="perf-metric">
+      <span class="perf-metric-value">{{ performance.total_replies }}</span>
+      <span class="perf-metric-label">回复总数</span>
+    </div>
+    <div class="perf-metric">
+      <span class="perf-metric-value perf-metric-danger">{{ performance.suppressed_leads }}</span>
+      <span class="perf-metric-label">已抑制线索</span>
+    </div>
+  </div>
+</div>
+
+{# ── 漏斗可视化 ── #}
+{% if performance.total_drafts > 0 %}
+<div class="card">
+  <h2>转化漏斗</h2>
+  <div class="funnel">
+    {% set total = performance.total_drafts %}
+    <div class="funnel-step">
+      <div class="funnel-bar" style="width: 100%;">
+        <span class="funnel-label">草稿 {{ total }}</span>
+      </div>
+    </div>
+    {% if total > 0 %}
+    <div class="funnel-step">
+      <div class="funnel-bar funnel-bar-success" style="width: {{ (performance.approved / total * 100) | int }}%;">
+        <span class="funnel-label">已审批 {{ performance.approved }}</span>
+      </div>
+    </div>
+    {% endif %}
+    {% if performance.total_replies > 0 %}
+    <div class="funnel-step">
+      <div class="funnel-bar funnel-bar-info" style="width: {{ (performance.total_replies / total * 100) | int }}%;">
+        <span class="funnel-label">收到回复 {{ performance.total_replies }}</span>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{# ── 意图分布 ── #}
+{% if performance.intent_counts %}
+<div class="card">
+  <h2>回复意图分布</h2>
+  <table>
+    <thead><tr><th>意图</th><th>数量</th><th>占比</th></tr></thead>
+    <tbody>
+    {% set reply_total = performance.total_replies or 1 %}
+    {% for intent, count in performance.intent_counts.items() %}
+      <tr>
+        <td><span class="badge badge-intent-{{ intent }}">{{ intent }}</span></td>
+        <td>{{ count }}</td>
+        <td>{{ (count / reply_total * 100) | round(1) }}%</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ── 策略角度 A/B 对比 ── #}
+{% if performance.angle_stats %}
+<div class="card">
+  <h2>策略角度对比</h2>
+  <table>
+    <thead><tr><th>策略角度</th><th>草稿数</th><th>已审批</th><th>被阻止</th></tr></thead>
+    <tbody>
+    {% for angle, stats in performance.angle_stats.items() %}
+      <tr>
+        <td>{{ angle }}</td>
+        <td>{{ stats.total }}</td>
+        <td>{{ stats.approved }}</td>
+        <td>{{ stats.blocked }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endif %}
+
+{# ── AI 洞察 ── #}
+{% if needs_generate is defined and needs_generate %}
+<div class="card" style="text-align:center;padding:var(--space-6);">
+  <p style="color:var(--muted-foreground);margin-bottom:var(--space-4);">点击下方按钮，AI 将分析活动数据并生成洞察报告</p>
+  <form method="post" action="/campaigns/{{ campaign_id }}/performance/generate">
+    <button type="submit" class="btn btn-primary btn-lg">📊 生成 AI 分析报告</button>
+  </form>
+</div>
+{% else %}
+<div class="insight-card">
+  <h2>AI 洞察</h2>
+  {% if insight.summary %}
+  <p class="insight-summary">{{ insight.summary }}</p>
+  {% endif %}
+  {% if insight.best_angle %}
+  <p class="insight-best-angle"><strong>最佳策略角度：</strong>{{ insight.best_angle }}</p>
+  {% endif %}
+  {% if insight.recommendations %}
+  <h3>建议</h3>
+  <ul class="insight-recommendations">
+    {% for rec in insight.recommendations %}
+    <li>{{ rec }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

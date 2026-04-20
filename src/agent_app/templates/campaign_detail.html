@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs">
+  <a href="/campaigns">营销活动</a> / {{ campaign.name }}
+</nav>
+{% endblock %}
+{% block body %}
+
+{% set status_map = {'planning':'🎯 规划中','active':'🟢 进行中','paused':'⏸ 已暂停','completed':'✅ 已完成','archived':'📦 已归档'} %}
+
+{# ── 统计卡片 ── #}
+<div class="dash-metrics" style="margin-bottom:var(--space-4);">
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ lead_count }}</span>
+    <span class="dash-metric-label">关联线索</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ draft_stats.total }}</span>
+    <span class="dash-metric-label">总草稿</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value" style="color:var(--success);">{{ draft_stats.approved }}</span>
+    <span class="dash-metric-label">已审批</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value" style="color:var(--destructive);">{{ draft_stats.blocked }}</span>
+    <span class="dash-metric-label">已拒绝</span>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);margin-bottom:var(--space-4);">
+  {# 活动信息 #}
+  <div class="card">
+    <h3 style="margin-top:0;">📋 活动信息</h3>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:.9375rem;">
+      <div><strong>产品/服务:</strong> {{ campaign.offer }}</div>
+      <div><strong>语气风格:</strong> {{ campaign.tone }}</div>
+      <div><strong>邮件目标:</strong> {{ campaign.goal }}</div>
+      <div><strong>当前状态:</strong> {{ status_map.get(campaign.status or 'planning', campaign.status or 'planning') }}</div>
+    </div>
+  </div>
+  {# 状态管理 + 快捷入口 #}
+  <div class="card">
+    <h3 style="margin-top:0;">⚙️ 状态管理</h3>
+    <form method="post" action="/campaigns/{{ campaign.id }}/status" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--space-4);">
+      {% for s, label in [('planning','🎯 规划'),('active','🟢 激活'),('paused','⏸ 暂停'),('completed','✅ 完成'),('archived','📦 归档')] %}
+      <button name="status" value="{{ s }}" class="btn btn-sm {% if (campaign.status or 'planning') == s %}btn-primary{% else %}btn-ghost{% endif %}">{{ label }}</button>
+      {% endfor %}
+    </form>
+    <h3>🔗 快捷入口</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/campaigns/{{ campaign.id }}/drafts" class="btn btn-primary btn-sm">📝 草稿管理</a>
+      <a href="/campaigns/{{ campaign.id }}/send" class="btn btn-sm" style="background:var(--accent);color:#fff;">📧 发送邮件</a>
+      <a href="/campaigns/{{ campaign.id }}/reply-stats" class="btn btn-ghost btn-sm">💬 回复统计</a>
+      <a href="/campaigns/{{ campaign.id }}/reply-actions" class="btn btn-ghost btn-sm">🤖 回复处理</a>
+      <a href="/campaigns/{{ campaign.id }}/performance" class="btn btn-ghost btn-sm">📊 效果分析</a>
+      <a href="/campaigns/{{ campaign.id }}/export" class="btn btn-ghost btn-sm">📥 导出CSV</a>
+    </div>
+  </div>
+</div>
+
+{# 流程引导 #}
+<div class="card" style="padding:var(--space-4) var(--space-5);">
+  <h3 style="margin-top:0;">📌 活动流程</h3>
+  <div style="display:flex;align-items:center;gap:0;font-size:.8125rem;">
+    {% set steps = [
+      ('创建活动','✅','var(--success)'),
+      ('AI规划策略','✅' if draft_stats.total > 0 else '⏳','var(--success)' if draft_stats.total > 0 else 'var(--muted-foreground)'),
+      ('生成草稿','✅' if draft_stats.total > 0 else '⏳','var(--success)' if draft_stats.total > 0 else 'var(--muted-foreground)'),
+      ('审核草稿','✅' if draft_stats.approved > 0 else '⏳','var(--success)' if draft_stats.approved > 0 else 'var(--muted-foreground)'),
+      ('发送邮件','⏳','var(--muted-foreground)'),
+      ('收集回复','⏳','var(--muted-foreground)'),
+    ] %}
+    {% for label, icon, color in steps %}
+    <div style="display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--muted);border-radius:var(--radius-full);white-space:nowrap;">
+      <span>{{ icon }}</span>
+      <span style="color:{{ color }};font-weight:500;">{{ label }}</span>
+    </div>
+    {% if not loop.last %}<div style="width:20px;height:2px;background:var(--border);flex-shrink:0;"></div>{% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

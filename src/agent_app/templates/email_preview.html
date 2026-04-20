@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block body %}
+
+{# ── 情报侧边栏 ── #}
+<div class="dash-charts" style="margin-bottom:var(--space-5);gap:var(--space-5);">
+
+  {# ── 邮件预览 ── #}
+  <div style="flex:1.6;">
+    <div class="card" style="margin-bottom:var(--space-4);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-4);">
+        <h3 style="margin:0;">✉️ 生成的邮件</h3>
+        <div style="display:flex;gap:var(--space-2);">
+          <button onclick="copyEmail()" class="btn btn-ghost btn-sm">📋 复制</button>
+          <a href="/email/brief" class="btn btn-secondary btn-sm">← 新建</a>
+        </div>
+      </div>
+
+      {# ── 主题 ── #}
+      <div style="margin-bottom:var(--space-4);">
+        <label style="font-size:0.75rem;font-weight:600;color:var(--muted-foreground);text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:var(--space-1);">主题</label>
+        <div style="font-size:1.125rem;font-weight:700;color:var(--foreground);padding:var(--space-3);background:var(--muted);border-radius:var(--radius);">
+          {{ email.subject }}
+        </div>
+      </div>
+
+      {# ── 正文 ── #}
+      <div style="margin-bottom:var(--space-4);">
+        <label style="font-size:0.75rem;font-weight:600;color:var(--muted-foreground);text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:var(--space-1);">正文</label>
+        <div class="email-preview" id="emailBody">{{ email.body }}</div>
+      </div>
+
+      {# ── AI思考 ── #}
+      {% if email.reasoning %}
+      <div style="padding:var(--space-4);background:var(--accent);border-radius:var(--radius-lg);border:1px solid var(--border);">
+        <div style="font-size:0.75rem;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--space-2);">
+          💭 AI写作思路
+        </div>
+        <div style="font-size:0.875rem;color:var(--foreground);">
+          {{ email.reasoning }}
+        </div>
+      </div>
+      {% endif %}
+
+      {# ── Agent Trace ── #}
+      {% if email.lead_snapshot and email.lead_snapshot.startswith('[') %}
+      <div style="padding:var(--space-4);background:var(--muted);border-radius:var(--radius-lg);margin-top:var(--space-3);">
+        <div style="font-size:0.75rem;font-weight:700;color:var(--muted-foreground);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--space-3);display:flex;align-items:center;justify-content:space-between;">
+          <span>🤖 Agent 推理链路</span>
+          <button type="button" onclick="this.parentElement.parentElement.querySelector('.trace-detail').style.display=this.parentElement.parentElement.querySelector('.trace-detail').style.display==='none'?'block':'none'" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:0.6875rem;">展开/收起</button>
+        </div>
+        <div class="trace-detail" style="display:none;">
+          {% for step in email.lead_snapshot | from_json %}
+          <div style="display:flex;gap:var(--space-3);margin-bottom:var(--space-3);padding:var(--space-3);background:var(--card);border-radius:var(--radius);border-left:3px solid {{ 'var(--success)' if step.action == 'final_answer' else 'var(--primary)' }};">
+            <div style="font-size:0.75rem;color:var(--muted-foreground);font-weight:700;white-space:nowrap;">步骤 {{ step.step }}</div>
+            <div style="flex:1;font-size:0.8125rem;">
+              {% if step.thought %}<div style="color:var(--foreground);margin-bottom:4px;">💭 {{ step.thought }}</div>{% endif %}
+              {% if step.action and step.action != 'final_answer' %}<div style="color:var(--primary);margin-bottom:4px;">🔧 {{ step.action }}(<code>{{ step.action_input[:60] }}</code>)</div>{% endif %}
+              {% if step.observation %}<div style="color:var(--muted-foreground);font-size:0.75rem;max-height:80px;overflow:hidden;">📋 {{ step.observation[:200] }}{% if step.observation|length > 200 %}...{% endif %}</div>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    {# ── 反馈重写 ── #}
+    <div class="card">
+      <h3 style="margin-bottom:var(--space-3);">🔄 反馈重写</h3>
+      <form action="/email/regenerate/{{ email.id }}" method="post" onsubmit="showPageLoading('正在根据反馈重新生成邮件...')">
+        <div class="form-group" style="margin-bottom:var(--space-3);">
+          <label>你的反馈（告诉AI哪里需要调整）</label>
+          <textarea name="feedback" rows="3" placeholder="如：太长了，压缩到100字以内；语气太正式，改轻松一些"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">🔄 根据反馈重新生成</button>
+      </form>
+    </div>
+  </div>
+
+  {# ── 情报卡片 ── #}
+  <div style="flex:1;">
+
+    {# ── 目标公司情报 ── #}
+    <div class="card" style="margin-bottom:var(--space-4);">
+      <h3 style="margin-bottom:var(--space-3);">🏢 {{ brief.company_name }}</h3>
+
+      {% if enrichment %}
+      <div style="display:flex;flex-direction:column;gap:var(--space-2);">
+        {% if enrichment.business_description %}
+        <div style="font-size:0.875rem;">
+          <span style="font-weight:600;color:var(--muted-foreground);">业务：</span>
+          {{ enrichment.business_description }}
+        </div>
+        {% endif %}
+        {% if enrichment.industry %}
+        <div style="font-size:0.875rem;">
+          <span style="font-weight:600;color:var(--muted-foreground);">行业：</span>
+          {% for tag in enrichment.tags[:4] %}
+          <span class="badge badge-plan-pro" style="margin-right:4px;">{{ tag }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if enrichment.location %}
+        <div style="font-size:0.875rem;">
+          <span style="font-weight:600;color:var(--muted-foreground);">位置：</span>{{ enrichment.location }}
+        </div>
+        {% endif %}
+        {% if enrichment.company_size %}
+        <div style="font-size:0.875rem;">
+          <span style="font-weight:600;color:var(--muted-foreground);">规模：</span>{{ enrichment.company_size }}
+        </div>
+        {% endif %}
+        {% if enrichment.financing_stage %}
+        <div style="font-size:0.875rem;">
+          <span style="font-weight:600;color:var(--muted-foreground);">融资：</span>{{ enrichment.financing_stage }}
+        </div>
+        {% endif %}
+        {% if enrichment.employee_growth %}
+        <div style="font-size:0.875rem;">
+          <span style="font-weight:600;color:var(--muted-foreground);">动态：</span>{{ enrichment.employee_growth }}
+        </div>
+        {% endif %}
+        {% if enrichment.enrichment_source %}
+        <div style="font-size:0.75rem;color:var(--muted-foreground);text-align:right;">
+          数据来源：{{ enrichment.enrichment_source }}
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div style="font-size:0.875rem;color:var(--muted-foreground);text-align:center;padding:var(--space-4);">
+        暂无详细情报
+      </div>
+      {% endif %}
+    </div>
+
+    {# ── Brief信息 ── #}
+    <div class="card" style="margin-bottom:var(--space-4);">
+      <h3 style="margin-bottom:var(--space-3);">📋 Brief信息</h3>
+      <div style="display:flex;flex-direction:column;gap:var(--space-2);font-size:0.875rem;">
+        <div><span style="font-weight:600;color:var(--muted-foreground);">目标：</span>{{ brief.goal }}</div>
+        {% if brief.target_product %}
+        <div><span style="font-weight:600;color:var(--muted-foreground);">产品：</span>{{ brief.target_product }}</div>
+        {% endif %}
+        {% if brief.tone %}
+        <div><span style="font-weight:600;color:var(--muted-foreground);">语气：</span>{{ brief.tone }}</div>
+        {% endif %}
+        {% if brief.pain_points %}
+        <div><span style="font-weight:600;color:var(--muted-foreground);">痛点：</span>{{ brief.pain_points }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ── 使用了哪些信号 ── #}
+    {% if email.signal_snapshot and email.signal_snapshot != '（无最新信号）' %}
+    <div class="card">
+      <h3 style="margin-bottom:var(--space-3);">📡 使用了以下信号</h3>
+      <div style="font-size:0.8125rem;color:var(--muted-foreground);line-height:1.8;white-space:pre-wrap;">{{ email.signal_snapshot }}</div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<script>
+function copyEmail() {
+  const text = document.getElementById('emailBody').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('邮件已复制到剪贴板');
+  });
+}
+</script>
+
+{% endblock %}

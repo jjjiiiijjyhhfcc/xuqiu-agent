@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block body %}
+<form class="form-card" method="post" action="/accounts">
+  <div class="form-row">
+    <div class="form-group">
+      <label for="account-name">账户名称</label>
+      <input id="account-name" name="name" placeholder="账户名称" required />
+    </div>
+    <div class="form-group">
+      <label for="plan-tier">套餐等级</label>
+      <select id="plan-tier" name="plan_tier">
+        <option value="free">免费版</option>
+        <option value="pro">专业版</option>
+        <option value="scale">企业版</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">创建账户</button>
+  </div>
+</form>
+{% if not accounts %}
+<div class="empty-state">
+  <p>还没有账户。</p>
+</div>
+{% else %}
+<table>
+  <thead><tr><th>ID</th><th>名称</th><th>套餐</th><th>操作</th></tr></thead>
+  <tbody>
+  {% for r in accounts %}
+    <tr>
+      <td>{{ r.id }}</td>
+      <td>{{ r.name }}</td>
+      <td><span class="badge badge-plan-{{ r.plan_tier }}">{{ r.plan_tier }}</span></td>
+      <td>
+        <form method="post" action="/accounts/{{ r.id }}/plan" style="display:inline-flex;gap:6px;align-items:center;">
+          <select name="plan_tier">
+            <option value="free" {{ 'selected' if r.plan_tier == 'free' }}>免费版</option>
+            <option value="pro" {{ 'selected' if r.plan_tier == 'pro' }}>专业版</option>
+            <option value="scale" {{ 'selected' if r.plan_tier == 'scale' }}>企业版</option>
+          </select>
+          <button type="submit" class="btn btn-sm btn-secondary">更新</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

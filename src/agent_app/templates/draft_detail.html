@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs">
+  <a href="/campaigns">营销活动</a> / <a href="/campaigns/{{ draft.campaign_id }}/drafts">草稿列表</a> / {{ draft.company }}
+</nav>
+{% endblock %}
+{% block body %}
+
+{% set status_label = {'draft':'📝 待审核','approved':'✅ 已审批','blocked':'❌ 已拒绝'} %}
+{% set angle_labels = {'problem-led':'🎯 痛点切入','social-proof-led':'⭐ 案例驱动','offer-led':'🎁 优惠吸引'} %}
+
+<div style="display:grid;grid-template-columns:1fr 320px;gap:var(--space-4);align-items:start;">
+
+{# ══ 左侧：邮件预览 + 编辑 ══ #}
+<div>
+  {# 邮件预览卡 #}
+  <div class="card" style="padding:0;overflow:hidden;margin-bottom:var(--space-4);">
+    {# 邮件头 #}
+    <div style="padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--border);background:var(--muted);">
+      <div style="display:flex;gap:8px;font-size:.75rem;color:var(--muted-foreground);margin-bottom:6px;">
+        <span>收件人: {{ lead.email if lead and lead.email else draft.company + ' team' }}</span>
+        <span>·</span>
+        <span>变体 {{ draft.variant }}</span>
+        <span>·</span>
+        <span>{{ angle_labels.get(draft.strategy_angle, draft.strategy_angle) }}</span>
+      </div>
+      <div style="font-size:1.125rem;font-weight:700;">{{ draft.subject }}</div>
+    </div>
+    {# 邮件正文（标签切换） #}
+    <div style="display:flex;border-bottom:1px solid var(--border);">
+      <button class="tab-btn active" onclick="switchTab(0,this)" style="flex:1;padding:10px;background:none;border:none;border-bottom:2px solid var(--accent);font-weight:600;cursor:pointer;font-family:var(--font-sans);font-size:.8125rem;color:var(--accent);">📨 首封邮件</button>
+      <button class="tab-btn" onclick="switchTab(1,this)" style="flex:1;padding:10px;background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:var(--font-sans);font-size:.8125rem;color:var(--muted-foreground);">🔄 跟进一</button>
+      <button class="tab-btn" onclick="switchTab(2,this)" style="flex:1;padding:10px;background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:var(--font-sans);font-size:.8125rem;color:var(--muted-foreground);">🔄 跟进二</button>
+    </div>
+    <div style="padding:var(--space-5);font-size:.9375rem;line-height:1.8;min-height:180px;">
+      <div class="tab-panel" style="display:block;">{{ draft.first_touch | nl2br }}</div>
+      <div class="tab-panel" style="display:none;">{{ draft.follow_up_1 | nl2br }}</div>
+      <div class="tab-panel" style="display:none;">{{ draft.follow_up_2 | nl2br }}</div>
+    </div>
+  </div>
+
+  {# 编辑面板（折叠） #}
+  <details class="card" style="margin-bottom:var(--space-4);">
+    <summary style="cursor:pointer;font-weight:700;padding:var(--space-2) 0;">✏️ 编辑内容</summary>
+    <form method="post" action="/drafts/{{ draft.id }}/edit" style="margin-top:var(--space-3);">
+      <div class="form-group"><label>邮件主题</label>
+        <input name="subject" value="{{ draft.subject }}" style="width:100%;" /></div>
+      <div class="form-group"><label>📨 首封邮件</label>
+        <textarea name="first_touch" rows="5" style="width:100%;">{{ draft.first_touch }}</textarea></div>
+      <div class="form-group"><label>🔄 第一次跟进</label>
+        <textarea name="follow_up_1" rows="3" style="width:100%;">{{ draft.follow_up_1 }}</textarea></div>
+      <div class="form-group"><label>🔄 第二次跟进</label>
+        <textarea name="follow_up_2" rows="3" style="width:100%;">{{ draft.follow_up_2 }}</textarea></div>
+      <button type="submit" class="btn btn-primary btn-sm">💾 保存修改</button>
+    </form>
+  </details>
+</div>
+
+{# ══ 右侧：状态 + 操作 + 信息 ══ #}
+<div style="display:flex;flex-direction:column;gap:var(--space-3);">
+
+  {# 状态卡 #}
+  <div class="card" style="text-align:center;padding:var(--space-5);">
+    <div style="font-size:2rem;margin-bottom:4px;">
+      {% if draft.status == 'approved' %}✅{% elif draft.status == 'blocked' %}❌{% else %}📝{% endif %}
+    </div>
+    <div style="font-weight:700;font-size:1rem;margin-bottom:var(--space-3);">
+      {{ status_label.get(draft.status, draft.status) }}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      {% if draft.status != 'approved' %}
+      <form method="post" action="/drafts/{{ draft.id }}/status">
+        <input type="hidden" name="status" value="approved" />
+        <button type="submit" class="btn btn-sm" style="width:100%;background:var(--success);color:#fff;" onclick="return confirm('确认审批通过？')">✅ 审批通过</button>
+      </form>
+      {% endif %}
+      {% if draft.status != 'blocked' %}
+      <form method="post" action="/drafts/{{ draft.id }}/status">
+        <input type="hidden" name="status" value="blocked" />
+        <button type="submit" class="btn btn-sm" style="width:100%;background:var(--destructive);color:#fff;" onclick="return confirm('确认拒绝？')">❌ 拒绝</button>
+      </form>
+      {% endif %}
+      {% if draft.status != 'draft' %}
+      <form method="post" action="/drafts/{{ draft.id }}/status">
+        <input type="hidden" name="status" value="draft" />
+        <button type="submit" class="btn btn-ghost btn-sm" style="width:100%;">↩️ 退回草稿</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {# 风险标记 #}
+  {% if draft.risk_flags %}
+  <div class="card" style="border-left:3px solid var(--destructive);">
+    <div style="font-weight:700;font-size:.8125rem;color:var(--destructive);margin-bottom:4px;">⚠️ 风险标记</div>
+    <div style="font-size:.8125rem;color:var(--muted-foreground);">{{ draft.risk_flags }}</div>
+  </div>
+  {% endif %}
+
+  {# 线索信息 #}
+  {% if lead %}
+  <div class="card">
+    <div style="font-weight:700;font-size:.8125rem;margin-bottom:8px;">👤 线索信息</div>
+    <div style="font-size:.8125rem;display:flex;flex-direction:column;gap:4px;color:var(--muted-foreground);">
+      <div><strong>公司:</strong> {{ lead.company }}</div>
+      {% if lead.industry %}<div><strong>行业:</strong> {{ lead.industry }}</div>{% endif %}
+      {% if lead.contact_name %}<div><strong>联系人:</strong> {{ lead.contact_name }}</div>{% endif %}
+      {% if lead.email %}<div><strong>邮箱:</strong> {{ lead.email }}</div>{% endif %}
+      {% if lead.city or lead.country %}<div><strong>地区:</strong> {{ lead.city }}{{ ' · ' if lead.city and lead.country }}{{ lead.country }}</div>{% endif %}
+      {% if lead.pain_point %}<div><strong>痛点:</strong> {{ lead.pain_point }}</div>{% endif %}
+    </div>
+    <a href="/leads/{{ lead.id }}" style="font-size:.75rem;display:inline-block;margin-top:6px;">查看完整线索 →</a>
+  </div>
+  {% endif %}
+
+  {# 审核日志 #}
+  {% if audit_logs %}
+  <div class="card">
+    <div style="font-weight:700;font-size:.8125rem;margin-bottom:8px;">📋 审核记录</div>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+    {% for al in audit_logs %}
+      <div style="font-size:.75rem;color:var(--muted-foreground);display:flex;gap:6px;">
+        <span style="flex-shrink:0;">{{ al.created_at }}</span>
+        <span><strong>{{ al.user_name }}</strong> {{ al.action }}</span>
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <a href="/campaigns/{{ draft.campaign_id }}/drafts" class="btn btn-ghost btn-sm" style="text-align:center;">← 返回草稿列表</a>
+</div>
+</div>
+
+<script>
+function switchTab(idx, btn) {
+  document.querySelectorAll('.tab-panel').forEach(function(p,i){p.style.display=i===idx?'block':'none';});
+  document.querySelectorAll('.tab-btn').forEach(function(b){
+    b.style.borderBottomColor='transparent';b.style.color='var(--muted-foreground)';b.style.fontWeight='400';
+  });
+  btn.style.borderBottomColor='var(--accent)';btn.style.color='var(--accent)';btn.style.fontWeight='600';
+}
+</script>
+{% endblock %}

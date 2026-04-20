@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs">
+  <a href="/campaigns">营销活动</a> / 活动 {{ campaign_id }}
+</nav>
+{% endblock %}
+{% block body %}
+<form class="form-card" method="post" action="/campaigns/{{ campaign_id }}/replies/import" enctype="multipart/form-data">
+  <div class="form-row">
+    <div class="form-group">
+      <label for="replies-csv">CSV 文件</label>
+      <input id="replies-csv" type="file" name="csv_file" accept=".csv" required />
+    </div>
+    <button type="submit" class="btn btn-primary">导入回复</button>
+  </div>
+</form>
+<form class="form-card" method="post" action="/campaigns/{{ campaign_id }}/replies/classify">
+  <div class="form-row">
+    <div class="form-group">
+      <label for="classify-model">模型</label>
+      <select id="classify-model" name="model"><option value="rules">规则</option><option value="llm">LLM</option></select>
+    </div>
+    <button type="submit" class="btn btn-primary" onclick="confirmAction(event, '确定分类回复？')">分类回复</button>
+  </div>
+</form>
+<form class="form-card" method="post" action="/campaigns/{{ campaign_id }}/replies/auto-process">
+  <div class="form-row">
+    <button type="submit" class="btn btn-primary" onclick="confirmAction(event, '确定自动处理所有回复？')">智能处理回复</button>
+    <span style="color:#666;font-size:0.9em;">自动分类 + 抑制退订 + 生成行动建议</span>
+    <a href="/campaigns/{{ campaign_id }}/reply-actions" class="btn btn-secondary">查看处理结果</a>
+  </div>
+</form>
+{% if not stats %}
+<div class="empty-state">
+  <p>还没有回复统计。</p>
+</div>
+{% else %}
+<table>
+  <thead><tr><th>意图</th><th>版本</th><th>总数</th></tr></thead>
+  <tbody>
+  {% for r in stats %}
+    <tr>
+      <td><span class="badge badge-intent-{{ r.intent }}">{{ r.intent }}</span></td>
+      <td>{{ r.variant }}</td>
+      <td>{{ r.total }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

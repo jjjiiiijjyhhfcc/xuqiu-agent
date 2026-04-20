@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block body %}
+
+{# ── Brief输入表单 ── #}
+<div class="dash-charts" style="margin-bottom:var(--space-4);">
+
+  <div class="brief-form" style="flex:1.5;">
+    <h3 style="margin-bottom:var(--space-4);">📝 填写邮件Brief</h3>
+    <form action="/email/generate" method="post" onsubmit="showPageLoading('正在分析情报并生成个性化邮件...')">
+      <div class="form-group" style="margin-bottom:var(--space-3);">
+        <label>目标公司名称 *</label>
+        <input type="text" name="company_name" placeholder="如：Anker, 致欧科技, 赛维时代" required>
+      </div>
+
+      <div class="form-row" style="margin-bottom:var(--space-3);">
+        <div class="form-group" style="flex:1;">
+          <label>我们的产品/服务</label>
+          <input type="text" name="target_product" placeholder="如：独立站SEO优化服务">
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label>邮件语气</label>
+          <select name="tone">
+            <option value="professional" selected>专业简洁</option>
+            <option value="casual">轻松友好</option>
+            <option value="persuasive">有说服力</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:var(--space-3);">
+        <label>邮件目标 *</label>
+        <input type="text" name="goal" placeholder="如：寻求合作、预约演示、了解报价" required>
+      </div>
+
+      <div class="form-group" style="margin-bottom:var(--space-3);">
+        <label>已知痛点（选填）</label>
+        <textarea name="pain_points" rows="2" placeholder="如：站外流量依赖严重、SEO团队缺乏、Google排名不稳"></textarea>
+      </div>
+
+      <div class="form-group" style="margin-bottom:var(--space-4);">
+        <label>其它上下文（选填）</label>
+        <textarea name="additional_context" rows="2" placeholder="如：对方近期在招聘SEO专家、刚融了B轮"></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+        🚀 生成个性化邮件
+      </button>
+    </form>
+  </div>
+
+  {# ── 使用说明 ── #}
+  <div class="card" style="flex:1;">
+    <h3>💡 使用说明</h3>
+    <div style="display:flex;flex-direction:column;gap:var(--space-3);">
+      <div style="display:flex;gap:var(--space-2);align-items:flex-start;">
+        <div style="width:22px;height:22px;background:var(--gradient-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:0.625rem;font-weight:700;flex-shrink:0;">1</div>
+        <div>
+          <div style="font-weight:600;font-size:0.8125rem;">填写Brief</div>
+          <div style="font-size:0.75rem;color:var(--muted-foreground);">输入目标公司名称、产品和目标</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:var(--space-2);align-items:flex-start;">
+        <div style="width:22px;height:22px;background:var(--gradient-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:0.625rem;font-weight:700;flex-shrink:0;">2</div>
+        <div>
+          <div style="font-weight:600;font-size:0.8125rem;">AI情报分析</div>
+          <div style="font-size:0.75rem;color:var(--muted-foreground);">自动爬取官网和新闻，提取最新动态</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:var(--space-2);align-items:flex-start;">
+        <div style="width:22px;height:22px;background:var(--gradient-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:0.625rem;font-weight:700;flex-shrink:0;">3</div>
+        <div>
+          <div style="font-weight:600;font-size:0.8125rem;">生成个性化邮件</div>
+          <div style="font-size:0.75rem;color:var(--muted-foreground);">基于真实情报生成邮件</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:var(--space-2);align-items:flex-start;">
+        <div style="width:22px;height:22px;background:var(--gradient-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:0.625rem;font-weight:700;flex-shrink:0;">4</div>
+        <div>
+          <div style="font-weight:600;font-size:0.8125rem;">预览并导出</div>
+          <div style="font-size:0.75rem;color:var(--muted-foreground);">查看邮件，可复制或反馈修改</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider" style="margin:var(--space-4) 0;"></div>
+
+    <div style="font-size:0.75rem;color:var(--muted-foreground);">
+      <strong style="color:var(--foreground);">💰 每次约消耗 2000-4000 tokens</strong>
+    </div>
+  </div>
+
+</div>
+
+{# ── 历史生成 ── #}
+{% if history %}
+<div class="card">
+  <h3 style="margin-bottom:var(--space-4);">📋 最近生成的邮件</h3>
+  <div style="display:flex;flex-direction:column;gap:var(--space-3);">
+    {% for item in history %}
+    <div style="padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);transition:all 150ms;" id="email-item-{{ item.id }}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:var(--space-2);">
+        <div>
+          <strong style="color:var(--primary);">{{ item.company_name }}</strong>
+          <span style="color:var(--muted-foreground);font-size:0.8125rem;margin-left:var(--space-2);">{{ item.goal }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:var(--space-2);">
+          {% if item.status == 'pending' %}
+          <span class="status-badge status-badge-loading" data-job-id="{{ item.job_id }}">生成中...</span>
+          {% elif item.status == 'failed' %}
+          <span class="status-badge status-badge-error" title="{{ item.job_error or '' }}">生成失败</span>
+          {% else %}
+          <span class="status-badge status-badge-success">✓ 已完成</span>
+          {% endif %}
+          <span style="font-size:0.75rem;color:var(--muted-foreground);">
+            {{ item.created_at[:16] if item.created_at else '' }}
+          </span>
+        </div>
+      </div>
+      {% if item.status == 'done' %}
+      <div style="font-size:0.875rem;color:var(--foreground);margin-bottom:var(--space-2);">
+        主题：<strong>{{ item.subject }}</strong>
+      </div>
+      {% endif %}
+      <div style="display:flex;gap:var(--space-2);">
+        {% if item.email_id %}
+        <a href="/email/preview/{{ item.email_id }}" class="btn btn-primary btn-sm">查看邮件</a>
+        {% endif %}
+        {% if item.status == 'failed' %}
+        <span style="font-size:0.75rem;color:var(--destructive);">{{ item.job_error or '未知错误' }}</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{# ── Poll pending email jobs ── #}
+<script>
+(function() {
+  var pending = document.querySelectorAll('.status-badge-loading[data-job-id]');
+  if (pending.length === 0) return;
+
+  function pollJobs() {
+    var allDone = true;
+    var promises = [];
+
+    pending.forEach(function(badge) {
+      var jobId = badge.dataset.jobId;
+      if (!jobId || badge.dataset.resolved) return;
+      allDone = false;
+
+      promises.push(
+        fetch('/jobs/' + jobId)
+          .then(function(r) { return r.json(); })
+          .then(function(job) {
+            var res = job.result || {};
+            if (res._step_label) {
+              badge.textContent = res._step_label;
+            }
+            if (job.status === 'completed') {
+              badge.dataset.resolved = '1';
+              badge.className = 'status-badge status-badge-success';
+              badge.textContent = '✓ 已完成';
+              setTimeout(function() { location.reload(); }, 1000);
+            } else if (job.status === 'failed') {
+              badge.dataset.resolved = '1';
+              badge.className = 'status-badge status-badge-error';
+              badge.textContent = '生成失败';
+            }
+          })
+          .catch(function() {})
+      );
+    });
+
+    Promise.all(promises).then(function() {
+      if (!allDone) setTimeout(pollJobs, 2500);
+    });
+  }
+
+  setTimeout(pollJobs, 1500);
+})();
+</script>
+
+{% endblock %}

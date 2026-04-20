@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs">
+  <a href="/campaigns">营销活动</a> / <a href="/campaigns/{{ campaign_id }}/drafts">活动 {{ campaign_id }}</a> / 回复处理
+</nav>
+{% endblock %}
+{% block body %}
+
+<div style="display:flex;gap:var(--space-3);margin-bottom:var(--space-4);">
+  <a href="/campaigns/{{ campaign_id }}/reply-stats" class="btn btn-secondary btn-sm">📊 回复统计</a>
+  <a href="/campaigns/{{ campaign_id }}/drafts" class="btn btn-secondary btn-sm">📝 草稿</a>
+</div>
+
+{% if not actions %}
+<div class="empty-state">
+  <div class="empty-state-icon">🤖</div>
+  <p>还没有处理结果，请先在回复统计页执行「智能处理回复」</p>
+  <a href="/campaigns/{{ campaign_id }}/reply-stats" class="btn btn-primary">前往回复统计</a>
+</div>
+{% else %}
+<div style="display:flex;flex-direction:column;gap:var(--space-3);">
+  {% for a in actions %}
+  <div class="card" style="{% if a.action == 'suppress' %}border-left:4px solid var(--destructive);{% elif a.action == 'schedule_meeting' %}border-left:4px solid var(--success);{% elif a.action == 'follow_up' %}border-left:4px solid var(--primary);{% else %}border-left:4px solid var(--border);{% endif %}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);">
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2);flex-wrap:wrap;">
+          <strong>{{ a.company }}</strong>
+          <span class="badge badge-intent-{{ a.intent }}">{{ a.intent }}</span>
+          <span style="font-size:0.75rem;padding:2px 8px;border-radius:9999px;background:var(--muted);color:var(--foreground);font-weight:600;">{{ a.action }}</span>
+          {% if a.is_executed %}
+          <span style="font-size:0.75rem;color:var(--success);font-weight:600;">✅ 已执行</span>
+          {% endif %}
+        </div>
+        <div style="font-size:0.8125rem;color:var(--muted-foreground);margin-bottom:var(--space-2);">{{ a.reason }}</div>
+        {% if a.suggested_reply %}
+        <div style="background:var(--muted);padding:var(--space-3);border-radius:var(--radius);font-size:0.8125rem;white-space:pre-wrap;">{{ a.suggested_reply }}</div>
+        {% endif %}
+      </div>
+      <div style="flex-shrink:0;display:flex;flex-direction:column;gap:var(--space-2);align-items:flex-end;">
+        <span style="font-size:0.6875rem;color:var(--muted-foreground);">{{ a.created_at[:16] }}</span>
+        {% if not a.is_executed and a.action != 'wait' %}
+        <form action="/reply-actions/{{ a.id }}/execute" method="post">
+          <button type="submit" class="btn btn-primary btn-sm">执行</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}

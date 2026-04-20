@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title }} — Sales Copilot</title>
+  <link rel="stylesheet" href="/static/style.css?v=12" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
+  <style>
+  /* ── Landing Page Scoped Styles ── */
+  body.landing {
+    display: block;
+    background: var(--background);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Top Nav ── */
+  .landing-nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 40px;
+    background: rgba(250,250,250,0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(226,232,240,0.6);
+  }
+  .landing-logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--font-display); font-size: 1.25rem; color: var(--foreground);
+    text-decoration: none;
+  }
+  .landing-logo .dots span {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 2px;
+  }
+  .landing-logo .dots span:nth-child(1) { background: #0052FF; }
+  .landing-logo .dots span:nth-child(2) { background: #4D7CFF; }
+  .landing-logo .dots span:nth-child(3) { background: #93C5FD; }
+
+  /* ── Hero Split ── */
+  .hero {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 60px;
+    align-items: center;
+    min-height: 100vh;
+    padding: 100px 60px 60px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  /* ── Hero Left ── */
+  .hero-content { animation: fadeUp 0.8s ease-out; }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 10px;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(0,82,255,0.2);
+    background: rgba(0,82,255,0.04);
+    padding: 7px 18px;
+    margin-bottom: 28px;
+  }
+  .hero-badge-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    animation: pulseDot 2s infinite;
+  }
+  .hero-badge-text {
+    font-family: var(--font-mono); font-size: 0.6875rem;
+    text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); font-weight: 500;
+  }
+
+  .hero-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 5vw, 3.25rem);
+    line-height: 1.1;
+    color: var(--foreground);
+    margin-bottom: 20px;
+    letter-spacing: -0.02em;
+  }
+  .hero-title .gradient-word {
+    background: linear-gradient(135deg, #0052FF, #4D7CFF);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    position: relative;
+  }
+  .hero-title .gradient-word::after {
+    content: '';
+    position: absolute; bottom: -4px; left: 0;
+    height: 10px; width: 100%; border-radius: 2px;
+    background: linear-gradient(to right, rgba(0,82,255,0.12), rgba(77,124,255,0.06));
+  }
+
+  .hero-desc {
+    font-size: 1.0625rem; line-height: 1.7;
+    color: var(--muted-foreground);
+    margin-bottom: 36px;
+    max-width: 480px;
+  }
+
+  /* ── Feature Pills ── */
+  .hero-features {
+    display: flex; flex-wrap: wrap; gap: 10px;
+  }
+  .hero-feature {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.8125rem; font-weight: 500; color: var(--foreground);
+    box-shadow: var(--shadow-sm);
+    transition: all 200ms;
+  }
+  .hero-feature:hover {
+    box-shadow: var(--shadow); transform: translateY(-1px);
+  }
+  .hero-feature-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--gradient);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8125rem; color: #fff;
+  }
+
+  /* ── Hero Right: Auth Card ── */
+  .auth-panel {
+    animation: fadeUp 0.8s ease-out 0.15s both;
+  }
+  .auth-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 36px 32px;
+    box-shadow: var(--shadow-lg);
+    position: relative;
+    overflow: hidden;
+  }
+  .auth-card::before {
+    content: '';
+    position: absolute; top: -80px; right: -80px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(0,82,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .auth-card h2 {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    color: var(--foreground);
+    margin: 0 0 6px;
+    text-align: center;
+  }
+  .auth-card .auth-subtitle {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .auth-card .form-group { margin-bottom: 18px; }
+  .auth-card .form-group label {
+    display: block; font-size: 0.8125rem; font-weight: 600;
+    color: var(--muted-foreground); margin-bottom: 6px;
+  }
+  .auth-card input[type="text"],
+  .auth-card input[type="password"] {
+    width: 100%; padding: 12px 16px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-family: var(--font-sans);
+    color: var(--foreground);
+    background: var(--card);
+    transition: all 150ms;
+    min-height: 48px;
+  }
+  .auth-card input:focus {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px rgba(0,82,255,0.1);
+  }
+
+  .auth-submit {
+    width: 100%;
+    height: 48px;
+    background: var(--gradient);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: all 200ms;
+    box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .auth-submit:hover {
+    box-shadow: var(--shadow-accent);
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+  .auth-submit:active { transform: scale(0.98); }
+
+  .auth-switch {
+    text-align: center; margin-top: 20px;
+    font-size: 0.8125rem; color: var(--muted-foreground);
+  }
+  .auth-switch a {
+    color: var(--accent); font-weight: 600; text-decoration: none;
+  }
+  .auth-switch a:hover { text-decoration: underline; }
+
+  /* ── Stats Bar (inverted section) ── */
+  .stats-bar {
+    background: var(--foreground);
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .stats-bar::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+  }
+  .stats-bar::after {
+    content: '';
+    position: absolute; top: -100px; left: 30%;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(0,82,255,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .stats-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    padding: 48px 40px;
+    position: relative; z-index: 1;
+  }
+  .stat-item {
+    text-align: center;
+    padding: 0 20px;
+  }
+  .stat-item + .stat-item { border-left: 1px solid rgba(255,255,255,0.08); }
+  .stat-value {
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    color: #fff;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-value .accent { color: var(--accent-secondary); }
+  .stat-label {
+    font-size: 0.8125rem;
+    color: rgba(255,255,255,0.55);
+    font-weight: 500;
+  }
+
+  /* ── Features Section ── */
+  .features-section {
+    max-width: 1100px; margin: 0 auto;
+    padding: 80px 40px;
+  }
+  .features-section .section-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    color: var(--foreground);
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .features-section .section-desc {
+    text-align: center;
+    color: var(--muted-foreground);
+    font-size: 1rem;
+    margin-bottom: 48px;
+    max-width: 560px;
+    margin-left: auto; margin-right: auto;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .feature-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    box-shadow: var(--shadow-sm);
+    transition: all 250ms;
+    position: relative;
+    overflow: hidden;
+  }
+  .feature-card::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(0,82,255,0.02) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 250ms;
+    pointer-events: none;
+  }
+  .feature-card:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-3px);
+    border-color: var(--border-strong);
+  }
+  .feature-card:hover::after { opacity: 1; }
+
+  .feature-icon {
+    width: 44px; height: 44px;
+    border-radius: var(--radius-sm);
+    background: var(--gradient);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.25rem; color: #fff;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 12px rgba(0,82,255,0.2);
+  }
+  .feature-card h3 {
+    font-family: var(--font-sans);
+    font-size: 1rem; font-weight: 700;
+    color: var(--foreground);
+    margin-bottom: 8px;
+  }
+  .feature-card p {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    line-height: 1.65;
+    margin: 0;
+  }
+
+  /* ── Footer ── */
+  .landing-footer {
+    text-align: center;
+    padding: 32px 40px;
+    border-top: 1px solid var(--border);
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+
+  /* ── Floating decorative elements ── */
+  .hero-deco {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseDot {
+    0%,100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.6; }
+  }
+  @keyframes float1 {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes float2 {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(8px); }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .hero {
+      grid-template-columns: 1fr;
+      gap: 40px;
+      padding: 100px 24px 48px;
+      min-height: auto;
+    }
+    .hero-content { text-align: center; }
+    .hero-desc { max-width: 100%; margin-left: auto; margin-right: auto; }
+    .hero-features { justify-content: center; }
+    .stats-inner { grid-template-columns: repeat(2, 1fr); gap: 24px; }
+    .stat-item + .stat-item { border-left: none; }
+    .features-grid { grid-template-columns: 1fr; }
+    .landing-nav { padding: 12px 20px; }
+  }
+  </style>
+</head>
+<body class="landing">
+
+  <!-- ── Nav ── -->
+  <header class="landing-nav">
+    <a href="/auth/login" class="landing-logo">
+      <span class="dots"><span></span><span></span><span></span></span>
+      Sales Copilot
+    </a>
+    <div style="display:flex;gap:12px;align-items:center;">
+      {% if mode == 'register' %}
+      <a href="/auth/login" class="btn btn-ghost btn-sm">登录</a>
+      {% else %}
+      <a href="/auth/register" class="btn btn-ghost btn-sm">注册</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- ── Hero ── -->
+  <section class="hero">
+
+    <!-- Left: Messaging -->
+    <div class="hero-content">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        <span class="hero-badge-text">AI-Powered Sales</span>
+      </div>
+
+      <h1 class="hero-title">
+        用 AI 重新定义<br><span class="gradient-word">销售外联</span>体验
+      </h1>
+
+      <p class="hero-desc">
+        从线索发现到邮件生成、情报监控到效果分析 —— 一个平台覆盖 B2B 销售全链路，让每封邮件都精准命中客户痛点。
+      </p>
+
+      <div class="hero-features">
+        <div class="hero-feature">
+          <span class="hero-feature-icon">📡</span>
+          <span>竞品情报监控</span>
+        </div>
+        <div class="hero-feature">
+          <span class="hero-feature-icon">✉️</span>
+          <span>AI 个性化邮件</span>
+        </div>
+        <div class="hero-feature">
+          <span class="hero-feature-icon">📊</span>
+          <span>策略自动规划</span>
+        </div>
+        <div class="hero-feature">
+          <span class="hero-feature-icon">🤖</span>
+          <span>智能回复处理</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Auth Card -->
+    <div class="auth-panel">
+      {% if flash %}
+      <div class="flash flash-{{ flash[0] }}" style="margin-bottom:16px;">{{ flash[1] }}</div>
+      {% endif %}
+
+      <div class="auth-card">
+        {% if mode == 'register' %}
+        <h2>创建账号</h2>
+        <p class="auth-subtitle">开始你的 AI 销售之旅</p>
+        <form method="post" action="/auth/register">
+          <div class="form-group">
+            <label>用户名</label>
+            <input type="text" name="username" placeholder="请输入用户名" required autofocus />
+          </div>
+          <div class="form-group">
+            <label>显示名称</label>
+            <input type="text" name="display_name" placeholder="如：张三（可选）" />
+          </div>
+          <div class="form-group" style="margin-bottom:24px;">
+            <label>密码</label>
+            <input type="password" name="password" placeholder="至少 6 位" required minlength="6" />
+          </div>
+          <button type="submit" class="auth-submit">
+            创建账号 <span style="font-size:1.1em;">→</span>
+          </button>
+        </form>
+        <div class="auth-switch">
+          已有账号？<a href="/auth/login">登录</a>
+        </div>
+
+        {% else %}
+        <h2>欢迎回来</h2>
+        <p class="auth-subtitle">登录你的 Sales Copilot 工作区</p>
+        <form method="post" action="/auth/login">
+          <div class="form-group">
+            <label>用户名</label>
+            <input type="text" name="username" placeholder="请输入用户名" required autofocus />
+          </div>
+          <div class="form-group" style="margin-bottom:24px;">
+            <label>密码</label>
+            <input type="password" name="password" placeholder="请输入密码" required />
+          </div>
+          <button type="submit" class="auth-submit">
+            登录 <span style="font-size:1.1em;">→</span>
+          </button>
+        </form>
+        <div class="auth-switch">
+          没有账号？<a href="/auth/register">注册</a>
+        </div>
+        {% endif %}
+      </div>
+
+      <p style="text-align:center;margin-top:14px;font-size:0.6875rem;color:var(--muted-foreground);">
+        演示账号：admin / admin123
+      </p>
+    </div>
+
+  </section>
+
+  <!-- ── Stats Bar (Inverted Section) ── -->
+  <section class="stats-bar">
+    <div class="stats-inner">
+      <div class="stat-item">
+        <div class="stat-value">5<span class="accent">+</span></div>
+        <div class="stat-label">核心功能模块</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">10<span class="accent">x</span></div>
+        <div class="stat-label">效率提升</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">AI</div>
+        <div class="stat-label">全链路驱动</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">0</div>
+        <div class="stat-label">模板化邮件</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Features Section ── -->
+  <section class="features-section">
+    <div class="hero-badge" style="margin:0 auto 20px;">
+      <span class="hero-badge-dot"></span>
+      <span class="hero-badge-text">Core Features</span>
+    </div>
+
+    <h2 class="section-title">
+      一站式 <span class="gradient-word" style="position:relative;">销售智能</span> 平台
+    </h2>
+    <p class="section-desc">
+      从发现线索到成交，AI 贯穿每一步。不再依赖直觉，用数据和情报驱动每一次外联。
+    </p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📥</div>
+        <h3>多源线索导入</h3>
+        <p>CSV 上传、文档 AI 解析、搜索引擎爬取 —— 三种方式快速构建线索库，AI 自动提取公司和联系人信息。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🧠</div>
+        <h3>AI 策略规划</h3>
+        <p>为每条线索智能匹配最佳触达角度（痛点切入 / 案例背书 / 优惠驱动），自动生成 A/B 测试变体。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">✉️</div>
+        <h3>个性化邮件生成</h3>
+        <p>基于实时情报和公司画像，AI 撰写高度个性化的销售邮件，每封都不同，每封都精准。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📡</div>
+        <h3>竞品情报监控</h3>
+        <p>多源搜索 + 文章抓取 + LLM 深度分析，实时追踪目标公司融资、招聘、产品发布等关键信号。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💬</div>
+        <h3>智能回复处理</h3>
+        <p>自动分类回复意图，识别感兴趣 / 拒绝 / 退订，为积极回复自动生成跟进建议。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>效果分析洞察</h3>
+        <p>转化漏斗、策略角度对比、意图分布 —— AI 生成可执行的优化建议，持续提升外联效果。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Footer ── -->
+  <footer class="landing-footer">
+    Sales Copilot · AI 驱动的 B2B 销售外联平台
+  </footer>
+
+</body>
+</html>

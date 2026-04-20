@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="/leads/import">导入线索</a> &rsaquo; <span>预览线索</span>
+</div>
+{% endblock %}
+{% block body %}
+
+<style>
+.preview-header {
+  background: linear-gradient(135deg, oklch(0.65 0.18 270) 0%, oklch(0.55 0.22 300) 100%);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  margin-bottom: var(--space-5);
+  color: white;
+}
+.preview-header h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.preview-header p {
+  margin: 0;
+  opacity: 0.9;
+  font-size: 0.9375rem;
+}
+
+.lead-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  transition: all 200ms ease;
+  overflow: hidden;
+}
+.lead-card:hover {
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+.lead-card.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px oklch(0.60 0.18 275 / 0.15);
+}
+.lead-card.to-delete {
+  opacity: 0.5;
+  background: var(--muted);
+}
+
+.lead-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.lead-card-company {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lead-card-company input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.lead-card-company label {
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.lead-card-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.lead-card-body {
+  padding: var(--space-3) var(--space-4);
+}
+
+.lead-card-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+.lead-summary-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.lead-summary-item .icon {
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+.lead-summary-item a {
+  color: var(--primary);
+  text-decoration: none;
+}
+.lead-summary-item a:hover {
+  text-decoration: underline;
+}
+
+.lead-detail-panel {
+  display: none;
+  padding: var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--muted);
+}
+.lead-detail-panel.open {
+  display: block;
+  animation: slideDown 200ms ease;
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.detail-section {
+  margin-bottom: var(--space-4);
+}
+.detail-section:last-child {
+  margin-bottom: 0;
+}
+.detail-section-title {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin-bottom: var(--space-2);
+  letter-spacing: 0.05em;
+}
+
+.detail-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+.detail-form-grid .full-width {
+  grid-column: 1 / -1;
+}
+
+.form-input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+  font-family: inherit;
+  background: var(--card);
+  color: var(--foreground);
+  transition: all 150ms;
+}
+.form-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px oklch(0.60 0.18 275 / 0.1);
+}
+.form-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.preview-actions-bar {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: var(--space-4) var(--space-6);
+  margin: 0 calc(-1 * var(--space-6));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 -4px 12px oklch(0 0 0 / 0.08);
+}
+.preview-actions-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.preview-count {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.preview-count strong {
+  color: var(--foreground);
+}
+.preview-actions-right {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.filter-bar {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.filter-btn {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 150ms;
+}
+.filter-btn:hover {
+  background: var(--muted);
+}
+.filter-btn.active {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+</style>
+
+{% if not leads %}
+<div class="empty-state">
+  <div class="empty-state-icon">🔍</div>
+  <p>未提取到任何线索。请返回重试。</p>
+  <a href="/leads/import" class="btn btn-secondary">返回导入</a>
+</div>
+{% else %}
+<div class="preview-header">
+  <h2>📋 线索预览</h2>
+  <p>来源：{{ source_label }} &mdash; 共提取到 <strong>{{ leads | length }}</strong> 条线索</p>
+</div>
+
+<form method="post" action="/leads/import/confirm" id="lead-form">
+<input type="hidden" name="source_label" value="{{ source_label }}" />
+
+<div class="filter-bar">
+  <button type="button" class="filter-btn active" onclick="filterLeads('all', this)">全部 <span class="count">{{ leads | length }}</span></button>
+  <button type="button" class="filter-btn" onclick="filterLeads('selected', this)">已选择 <span class="count">0</span></button>
+  <button type="button" class="filter-btn" onclick="filterLeads('deleted', this)">已排除 <span class="count">0</span></button>
+</div>
+
+<div id="lead-list" class="card" style="margin-bottom:var(--space-24);">
+  {% for lead in leads %}
+  <div class="lead-card" data-index="{{ loop.index0 }}" id="lead-card-{{ loop.index0 }}" style="margin-bottom:var(--space-3);border-radius:var(--radius-lg);">
+    <div class="lead-card-header">
+      <div class="lead-card-company">
+        <input type="checkbox" name="delete_{{ loop.index0 }}" value="1" id="del_{{ loop.index0 }}" onchange="updateLeadCard(this)" />
+        <label for="del_{{ loop.index0 }}">{{ lead.company }}</label>
+      </div>
+      <div class="lead-card-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleDetail({{ loop.index0 }})">
+          <span id="toggle-icon-{{ loop.index0 }}">📝</span> 编辑
+        </button>
+      </div>
+    </div>
+
+    <div class="lead-card-body">
+      <div class="lead-card-summary">
+        {% if lead.website %}<div class="lead-summary-item"><span class="icon">🌐</span><a href="{{ lead.website }}" target="_blank">{{ lead.website | truncate(30) }}</a></div>{% endif %}
+        {% if lead.industry %}<div class="lead-summary-item"><span class="icon">🏭</span>{{ lead.industry }}{% if lead.business_model %} · {{ lead.business_model }}{% endif %}</div>{% endif %}
+        {% if lead.country or lead.city %}<div class="lead-summary-item"><span class="icon">📍</span>{{ [lead.country, lead.city] | join(' ') | trim }}</div>{% endif %}
+        {% if lead.employee_size %}<div class="lead-summary-item"><span class="icon">👥</span>{{ lead.employee_size }}</div>{% endif %}
+        {% if lead.revenue %}<div class="lead-summary-item"><span class="icon">💰</span>{{ lead.revenue }}</div>{% endif %}
+        {% if lead.contact_name %}<div class="lead-summary-item"><span class="icon">👤</span>{{ lead.contact_name }}{% if lead.contact_title %} · {{ lead.contact_title }}{% endif %}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="lead-detail-panel" id="detail_{{ loop.index0 }}">
+      <div class="detail-section">
+        <div class="detail-section-title">联系方式</div>
+        <div class="detail-form-grid">
+          <div><input type="text" class="form-input" name="contact_name_{{ loop.index0 }}" value="{{ lead.contact_name }}" placeholder="联系人" /></div>
+          <div><input type="text" class="form-input" name="contact_title_{{ loop.index0 }}" value="{{ lead.contact_title }}" placeholder="职位" /></div>
+          <div><input type="email" class="form-input" name="email_{{ loop.index0 }}" value="{{ lead.email }}" placeholder="邮箱" /></div>
+          <div><input type="text" class="form-input" name="phone_{{ loop.index0 }}" value="{{ lead.phone }}" placeholder="电话" /></div>
+          <div class="full-width"><input type="text" class="form-input" name="linkedin_{{ loop.index0 }}" value="{{ lead.linkedin }}" placeholder="LinkedIn URL" /></div>
+          <div class="full-width"><input type="text" class="form-input" name="twitter_{{ loop.index0 }}" value="{{ lead.twitter }}" placeholder="Twitter/X URL" /></div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <div class="detail-section-title">公司信息</div>
+        <div class="detail-form-grid">
+          <div><input type="text" class="form-input" name="country_{{ loop.index0 }}" value="{{ lead.country }}" placeholder="国家" /></div>
+          <div><input type="text" class="form-input" name="city_{{ loop.index0 }}" value="{{ lead.city }}" placeholder="城市" /></div>
+          <div class="full-width"><input type="text" class="form-input" name="address_{{ loop.index0 }}" value="{{ lead.address }}" placeholder="详细地址" /></div>
+          <div><input type="text" class="form-input" name="employee_size_{{ loop.index0 }}" value="{{ lead.employee_size }}" placeholder="员工规模" /></div>
+          <div><input type="text" class="form-input" name="revenue_{{ loop.index0 }}" value="{{ lead.revenue }}" placeholder="营收规模" /></div>
+          <div><input type="text" class="form-input" name="business_model_{{ loop.index0 }}" value="{{ lead.business_model }}" placeholder="商业模式" /></div>
+          <div><input type="text" class="form-input" name="founding_year_{{ loop.index0 }}" value="{{ lead.founding_year }}" placeholder="成立年份" /></div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <div class="detail-section-title">销售洞察</div>
+        <div class="detail-form-grid">
+          <div class="full-width"><input type="text" class="form-input" name="pain_point_{{ loop.index0 }}" value="{{ lead.pain_point }}" placeholder="痛点/需求" /></div>
+          <div class="full-width"><input type="text" class="form-input" name="notes_{{ loop.index0 }}" value="{{ lead.notes }}" placeholder="备注信息" /></div>
+        </div>
+      </div>
+
+      {% if lead.country or lead.city or lead.address %}
+      <div class="detail-section">
+        <div class="detail-section-title">位置</div>
+        <div class="map-placeholder" data-address="{{ [lead.country, lead.city, lead.address] | join(' ') | trim }}">
+          <span>🗺️ 加载位置信息...</span>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <input type="hidden" name="company_{{ loop.index0 }}" value="{{ lead.company }}" />
+    <input type="hidden" name="website_{{ loop.index0 }}" value="{{ lead.website }}" />
+    <input type="hidden" name="industry_{{ loop.index0 }}" value="{{ lead.industry }}" />
+  </div>
+  {% endfor %}
+</div>
+
+<input type="hidden" name="total" value="{{ leads | length }}" />
+
+<div class="preview-actions-bar">
+  <div class="preview-actions-left">
+    <span class="preview-count">已选择 <strong id="selected-count">0</strong> / {{ leads | length }} 条线索</span>
+  </div>
+  <div class="preview-actions-right">
+    <a href="/leads/import" class="btn btn-secondary btn-lg">取消</a>
+    <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">✅ 确认入库 (<span id="submit-count">{{ leads | length }}</span>)</button>
+  </div>
+</div>
+</form>
+
+<script>
+var totalLeads = {{ leads | length }};
+var selectedCount = 0;
+var deletedCount = 0;
+
+function updateLeadCard(checkbox) {
+  var card = checkbox.closest('.lead-card');
+  var index = card.dataset.index;
+  var detailPanel = document.getElementById('detail_' + index);
+
+  if (checkbox.checked) {
+    card.classList.add('to-delete');
+    deletedCount++;
+    selectedCount--;
+    detailPanel.style.display = 'none';
+    document.getElementById('toggle-icon-' + index).textContent = '📝';
+  } else {
+    card.classList.remove('to-delete');
+    deletedCount--;
+    selectedCount++;
+  }
+
+  updateCounts();
+}
+
+function toggleDetail(index) {
+  var detailPanel = document.getElementById('detail_' + index);
+  var toggleIcon = document.getElementById('toggle-icon-' + index);
+  var isOpen = detailPanel.classList.contains('open');
+
+  if (isOpen) {
+    detailPanel.classList.remove('open');
+    detailPanel.style.display = 'none';
+    toggleIcon.textContent = '📝';
+  } else {
+    detailPanel.classList.add('open');
+    detailPanel.style.display = 'block';
+    toggleIcon.textContent = '🙈';
+  }
+}
+
+function updateCounts() {
+  var actualSelected = totalLeads - deletedCount;
+  document.getElementById('selected-count').textContent = actualSelected;
+  document.getElementById('submit-count').textContent = actualSelected;
+
+  // Update filter counts
+  document.querySelectorAll('.filter-btn').forEach(function(btn) {
+    if (btn.textContent.includes('已选择')) {
+      btn.querySelector('.count').textContent = actualSelected;
+    } else if (btn.textContent.includes('已排除')) {
+      btn.querySelector('.count').textContent = deletedCount;
+    }
+  });
+}
+
+function filterLeads(filter, btn) {
+  document.querySelectorAll('.filter-bar .filter-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+
+  var cards = document.querySelectorAll('.lead-card');
+  cards.forEach(function(card) {
+    var isDeleted = card.querySelector('input[type="checkbox"]').checked;
+    if (filter === 'all') {
+      card.style.display = '';
+    } else if (filter === 'selected') {
+      card.style.display = isDeleted ? 'none' : '';
+    } else if (filter === 'deleted') {
+      card.style.display = isDeleted ? '' : 'none';
+    }
+  });
+}
+
+// Initialize map placeholders
+function initMaps() {
+  var placeholders = document.querySelectorAll('.map-placeholder[data-address]');
+  placeholders.forEach(function(el) {
+    var address = el.dataset.address;
+    if (!address) {
+      el.innerHTML = '<span style="color:var(--muted-foreground);">无地址信息</span>';
+      return;
+    }
+    var encodedAddr = encodeURIComponent(address);
+    el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:var(--space-3);">' +
+      '<span style="font-size:1.5rem;">📍</span>' +
+      '<span style="font-size:0.8125rem;color:var(--muted-foreground);text-align:center;word-break:break-all;">' + address + '</span>' +
+      '<a href="https://www.google.com/maps/search/' + encodedAddr + '" target="_blank" class="btn btn-ghost btn-sm">在 Google Maps 查看 ↗</a>' +
+      '</div>';
+  });
+}
+
+// Select all / deselect all
+function selectAll() {
+  var checkboxes = document.querySelectorAll('.lead-card input[type="checkbox"]');
+  checkboxes.forEach(function(cb) { cb.checked = false; updateLeadCard(cb); });
+  selectedCount = totalLeads;
+  deletedCount = 0;
+  updateCounts();
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+  initMaps();
+  selectedCount = totalLeads; // Initially all are "selected" (not deleted)
+  updateCounts();
+});
+</script>
+
+{% endif %}
+{% endblock %}

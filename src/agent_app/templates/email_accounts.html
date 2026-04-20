@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block body %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-5);">
+  <h2 style="margin:0;">📬 发送邮箱管理</h2>
+  <span style="font-size:.8125rem;color:var(--muted-foreground);">添加你的邮箱账户用于发送营销邮件</span>
+</div>
+
+{# ── 一键添加面板 ── #}
+<div class="card" style="padding:var(--space-5);margin-bottom:var(--space-5);">
+  <h3 style="margin-top:0;font-size:1rem;">添加发送邮箱</h3>
+
+  {# 提供商快捷按钮 #}
+  <div style="display:flex;gap:var(--space-3);margin-bottom:var(--space-4);flex-wrap:wrap;">
+    {% for key, p in presets.items() %}
+    {% if key != 'custom' %}
+    <button type="button" onclick="selectProvider('{{ key }}')" class="provider-btn" id="pbtn-{{ key }}"
+      style="padding:12px 20px;border:2px solid var(--border);border-radius:var(--radius-lg);background:var(--card);cursor:pointer;display:flex;align-items:center;gap:8px;font-family:var(--font-sans);font-size:.875rem;transition:all .15s;">
+      {% if key == 'qq' %}📮{% elif key == 'gmail' %}📧{% elif key == 'outlook' %}📨{% elif key == '163' %}📩{% endif %}
+      <span style="font-weight:600;">{{ p.label }}</span>
+    </button>
+    {% endif %}
+    {% endfor %}
+    <button type="button" onclick="selectProvider('custom')" class="provider-btn" id="pbtn-custom"
+      style="padding:12px 20px;border:2px solid var(--border);border-radius:var(--radius-lg);background:var(--card);cursor:pointer;display:flex;align-items:center;gap:8px;font-family:var(--font-sans);font-size:.875rem;transition:all .15s;">
+      ⚙️ <span style="font-weight:600;">自定义SMTP</span>
+    </button>
+  </div>
+
+  {# 帮助提示 #}
+  <div id="provider-help" style="padding:var(--space-3);background:var(--info-bg);border-radius:var(--radius);font-size:.8125rem;color:var(--info-foreground);margin-bottom:var(--space-4);display:none;">
+    <strong>提示：</strong><span id="help-text"></span>
+  </div>
+
+  {# 表单 #}
+  <form method="post" action="/email-accounts/add" id="addForm">
+    <input type="hidden" name="provider" id="providerField" value="qq" />
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);">
+      <div class="form-group">
+        <label>邮箱地址 *</label>
+        <input type="email" name="email_address" placeholder="your@example.com" required />
+      </div>
+      <div class="form-group">
+        <label id="pwd-label">授权码/应用密码 *</label>
+        <input type="password" name="smtp_password" placeholder="授权码或应用专用密码" required />
+      </div>
+      <div class="form-group">
+        <label>发件人名称</label>
+        <input type="text" name="from_name" placeholder="显示在收件人看到的名称" />
+      </div>
+      <div class="form-group" id="custom-user" style="display:none;">
+        <label>SMTP 用户名</label>
+        <input type="text" name="smtp_user" placeholder="默认与邮箱相同" />
+      </div>
+    </div>
+    {# 自定义SMTP字段 #}
+    <div id="custom-fields" style="display:none;margin-top:var(--space-3);">
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:var(--space-3);">
+        <div class="form-group"><label>SMTP 服务器</label>
+          <input type="text" name="smtp_host" placeholder="smtp.example.com" /></div>
+        <div class="form-group"><label>端口</label>
+          <input type="number" name="smtp_port" value="587" /></div>
+        <div class="form-group"><label style="display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" name="use_tls" value="1" checked /> STARTTLS</label></div>
+        <div class="form-group"><label style="display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" name="use_ssl" value="1" /> SSL</label></div>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary" style="margin-top:var(--space-3);">
+      🔗 添加并验证连接
+    </button>
+  </form>
+</div>
+
+{# ── 已有账户列表 ── #}
+{% if accounts %}
+<div class="card" style="padding:var(--space-5);">
+  <h3 style="margin-top:0;font-size:1rem;">已添加的邮箱</h3>
+  <div style="display:flex;flex-direction:column;gap:var(--space-3);">
+    {% for a in accounts %}
+    <div style="display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius);{% if a.is_default %}border-color:var(--accent);background:rgba(0,82,255,.03);{% endif %}">
+      {# 图标 #}
+      <div style="font-size:1.5rem;flex-shrink:0;">
+        {% if a.provider == 'qq' %}📮{% elif a.provider == 'gmail' %}📧{% elif a.provider == 'outlook' %}📨{% elif a.provider == '163' %}📩{% else %}⚙️{% endif %}
+      </div>
+      {# 信息 #}
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-weight:700;">{{ a.email_address }}</span>
+          {% if a.is_verified %}
+            <span style="font-size:.6875rem;padding:2px 8px;border-radius:var(--radius-full);background:var(--success-bg);color:var(--success-foreground);">✅ 已验证</span>
+          {% else %}
+            <span style="font-size:.6875rem;padding:2px 8px;border-radius:var(--radius-full);background:var(--warning-bg);color:var(--warning-foreground);">⚠️ 未验证</span>
+          {% endif %}
+          {% if a.is_default %}
+            <span style="font-size:.6875rem;padding:2px 8px;border-radius:var(--radius-full);background:var(--accent);color:#fff;">⭐ 默认</span>
+          {% endif %}
+        </div>
+        <div style="font-size:.75rem;color:var(--muted-foreground);margin-top:2px;">
+          {{ a.label }} · {{ a.smtp_host }}:{{ a.smtp_port }}
+          {% if a.from_name %} · 发件人: {{ a.from_name }}{% endif %}
+          {% if a.last_used_at %} · 最后使用: {{ a.last_used_at[:16] }}{% endif %}
+        </div>
+      </div>
+      {# 操作 #}
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <form method="post" action="/email-accounts/{{ a.id }}/test" style="display:inline;">
+          <button class="btn btn-ghost btn-sm">🔄 测试</button>
+        </form>
+        {% if not a.is_default %}
+        <form method="post" action="/email-accounts/{{ a.id }}/default" style="display:inline;">
+          <button class="btn btn-ghost btn-sm">⭐ 设为默认</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/email-accounts/{{ a.id }}/delete" style="display:inline;"
+              onsubmit="return confirm('确认删除此邮箱账户？')">
+          <button class="btn btn-ghost btn-sm" style="color:var(--destructive);">🗑</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div style="text-align:center;padding:40px;color:var(--muted-foreground);">
+  <div style="font-size:2.5rem;margin-bottom:var(--space-3);opacity:.4;">📬</div>
+  <p>还没有添加发送邮箱，请在上方选择邮箱类型并添加</p>
+</div>
+{% endif %}
+
+<script>
+var presets = {{ presets | tojson }};
+function selectProvider(key) {
+  document.getElementById('providerField').value = key;
+  document.querySelectorAll('.provider-btn').forEach(function(b){b.style.borderColor='var(--border)';b.style.background='var(--card)';});
+  var btn = document.getElementById('pbtn-'+key);
+  if(btn){btn.style.borderColor='var(--accent)';btn.style.background='rgba(0,82,255,.05)';}
+
+  var p = presets[key] || presets['custom'];
+  var help = document.getElementById('provider-help');
+  var helpText = document.getElementById('help-text');
+  if(p.help){help.style.display='block';helpText.textContent=p.help;}else{help.style.display='none';}
+
+  var custom = key === 'custom';
+  document.getElementById('custom-fields').style.display = custom ? 'block' : 'none';
+  document.getElementById('custom-user').style.display = custom ? 'block' : 'none';
+  document.getElementById('pwd-label').textContent = custom ? 'SMTP密码 *' : '授权码/应用密码 *';
+}
+selectProvider('qq');
+</script>
+{% endblock %}

@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+  <h2 style="margin:0;">⏰ 定时任务</h2>
+  <span style="font-size:.8125rem;color:var(--muted-foreground);">调度器每 30 秒检查一次到期任务</span>
+</div>
+
+<!-- 创建新任务 -->
+<div class="card" style="padding:24px;margin-bottom:24px;">
+  <h3 style="margin-top:0;font-size:1rem;">创建定时任务</h3>
+  <form method="post" action="/scheduled-tasks/create" id="schedForm">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div>
+        <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">任务名称</label>
+        <input type="text" name="name" class="input" style="width:100%;" placeholder="例：每天搜索SaaS线索" required />
+      </div>
+      <div>
+        <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">任务类型</label>
+        <select name="task_type" id="taskType" class="input" style="width:100%;" onchange="toggleParams()">
+          {% for key, label in task_types.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <!-- 搜索获客参数 -->
+    <div id="params_search_leads" style="margin-top:12px;">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;">
+        <div>
+          <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">搜索关键词</label>
+          <input type="text" name="keyword" class="input" style="width:100%;" placeholder="例：跨境电商 SaaS" />
+        </div>
+        <div>
+          <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">最大结果数</label>
+          <input type="number" name="max_results" class="input" style="width:100%;" value="10" min="1" max="50" />
+        </div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.875rem;">
+        <input type="checkbox" name="auto_import" value="1" checked />
+        自动将提取的线索入库（去重）
+      </label>
+    </div>
+
+    <!-- 情报扫描参数 -->
+    <div id="params_signal_scan" style="margin-top:12px;display:none;">
+      <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">监控目标（留空=扫描全部活跃目标）</label>
+      {% if signal_targets %}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        {% for t in signal_targets %}
+        <label style="display:flex;align-items:center;gap:4px;font-size:.875rem;padding:4px 10px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;">
+          <input type="checkbox" class="sigCheck" value="{{ t.id }}" />
+          {{ t.name }}
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="font-size:.875rem;color:var(--muted-foreground);">暂无监控目标，请先在<a href="/signals">情报监控</a>中添加</p>
+      {% endif %}
+      <input type="hidden" name="target_ids" id="targetIds" value="" />
+    </div>
+
+    <div style="display:flex;gap:12px;align-items:end;margin-top:16px;">
+      <div>
+        <label style="display:block;font-size:.8125rem;color:var(--muted-foreground);margin-bottom:4px;">执行间隔</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="intervalSelect" class="input" style="min-width:160px;" onchange="onIntervalChange()">
+            {% for minutes, label in interval_presets %}
+            <option value="{{ minutes }}" {{ 'selected' if minutes == 1440 }}>{{ label }}</option>
+            {% endfor %}
+            <option value="custom">自定义...</option>
+          </select>
+          <div id="customInterval" style="display:none;align-items:center;gap:6px;">
+            <span style="font-size:.8125rem;color:var(--muted-foreground);">每</span>
+            <input type="number" id="customValue" class="input" style="width:70px;" min="1" value="1" oninput="syncCustom()" />
+            <select id="customUnit" class="input" style="width:80px;" onchange="syncCustom()">
+              <option value="1">分钟</option>
+              <option value="60" selected>小时</option>
+              <option value="1440">天</option>
+              <option value="10080">周</option>
+            </select>
+          </div>
+        </div>
+        <input type="hidden" name="interval_minutes" id="intervalMinutes" value="1440" />
+      </div>
+      <button type="submit" class="btn btn-primary">创建定时任务</button>
+    </div>
+  </form>
+</div>
+
+<!-- 任务列表 -->
+{% if tasks %}
+<div class="card" style="padding:24px;">
+  <h3 style="margin-top:0;font-size:1rem;">已有任务</h3>
+  <table class="table" style="width:100%;font-size:.875rem;">
+    <thead>
+      <tr>
+        <th>名称</th>
+        <th>类型</th>
+        <th>间隔</th>
+        <th>状态</th>
+        <th>上次执行</th>
+        <th>下次执行</th>
+        <th>累计</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for t in tasks %}
+      <tr style="{{ 'opacity:.5' if not t.is_enabled }}">
+        <td>
+          <div style="font-weight:600;">{{ t.name }}</div>
+          {% if t.task_type == 'search_leads' and t.params.get('keyword') %}
+            <div style="font-size:.75rem;color:var(--muted-foreground);">关键词: {{ t.params.keyword }}</div>
+          {% endif %}
+        </td>
+        <td>{{ t.type_label }}</td>
+        <td>
+          {% if t.interval_minutes >= 1440 %}{{ (t.interval_minutes // 1440) }}天
+          {% elif t.interval_minutes >= 60 %}{{ (t.interval_minutes // 60) }}小时
+          {% else %}{{ t.interval_minutes }}分钟{% endif %}
+        </td>
+        <td>
+          {% if not t.is_enabled %}<span style="color:var(--muted-foreground);">⏸ 暂停</span>
+          {% elif t.last_status == 'success' %}<span style="color:var(--success);">✅ 成功</span>
+          {% elif t.last_status == 'failed' %}<span style="color:var(--destructive);" title="{{ t.last_error or '' }}">❌ 失败</span>
+          {% elif t.last_status == 'running' %}<span style="color:var(--accent);">⏳ 执行中</span>
+          {% else %}<span style="color:var(--muted-foreground);">🕐 等待</span>{% endif %}
+        </td>
+        <td style="font-size:.75rem;">{{ (t.last_run_at or '-')[:16] }}</td>
+        <td style="font-size:.75rem;">{{ (t.next_run_at or '-')[:16] }}</td>
+        <td>{{ t.total_runs }}</td>
+        <td>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <form method="post" action="/scheduled-tasks/{{ t.id }}/run-now" style="display:inline;">
+              <button class="btn btn-ghost btn-sm" title="立即执行">▶</button>
+            </form>
+            <form method="post" action="/scheduled-tasks/{{ t.id }}/toggle" style="display:inline;">
+              <button class="btn btn-ghost btn-sm">{{ '暂停' if t.is_enabled else '启用' }}</button>
+            </form>
+            <form method="post" action="/scheduled-tasks/{{ t.id }}/delete" style="display:inline;"
+                  onsubmit="return confirm('确认删除此定时任务？')">
+              <button class="btn btn-ghost btn-sm" style="color:var(--destructive);">删除</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% if t.last_status == 'failed' and t.last_error %}
+      <tr><td colspan="8" style="font-size:.75rem;color:var(--destructive);padding-top:0;">错误: {{ t.last_error }}</td></tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div style="text-align:center;padding:40px;color:var(--muted-foreground);">
+  <div style="font-size:2rem;margin-bottom:8px;">⏰</div>
+  <p>暂无定时任务，创建一个开始自动化获客吧！</p>
+</div>
+{% endif %}
+
+<script>
+function toggleParams() {
+  var t = document.getElementById('taskType').value;
+  document.getElementById('params_search_leads').style.display = t === 'search_leads' ? 'block' : 'none';
+  document.getElementById('params_signal_scan').style.display = t === 'signal_scan' ? 'block' : 'none';
+}
+function onIntervalChange() {
+  var sel = document.getElementById('intervalSelect');
+  var custom = document.getElementById('customInterval');
+  if (sel.value === 'custom') {
+    custom.style.display = 'flex';
+    syncCustom();
+  } else {
+    custom.style.display = 'none';
+    document.getElementById('intervalMinutes').value = sel.value;
+  }
+}
+function syncCustom() {
+  var v = parseInt(document.getElementById('customValue').value) || 1;
+  var u = parseInt(document.getElementById('customUnit').value) || 1;
+  document.getElementById('intervalMinutes').value = Math.max(1, v * u);
+}
+document.getElementById('schedForm').addEventListener('submit', function() {
+  var checks = document.querySelectorAll('.sigCheck:checked');
+  var ids = Array.from(checks).map(function(c){return c.value});
+  document.getElementById('targetIds').value = ids.join(',');
+  if (document.getElementById('intervalSelect').value === 'custom') {
+    syncCustom();
+  }
+});
+</script>
+{% endblock %}

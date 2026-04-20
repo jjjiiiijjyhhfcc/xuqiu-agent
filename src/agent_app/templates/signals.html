@@ -1,0 +1,675 @@
+{% extends "base.html" %}
+{% block body %}
+
+{# ── 扫描任务状态提示（通过URL参数传入） ── #}
+{% if scan_job_id %}
+<div id="scan-job-status" style="display:none;" data-job-id="{{ scan_job_id }}"></div>
+{% endif %}
+
+{# ── 概览统计 ── #}
+<div class="dash-metrics" style="margin-bottom:var(--space-4);">
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ targets | length }}</span>
+    <span class="dash-metric-label">监控目标</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value dash-metric-danger">{{ hot_count }}</span>
+    <span class="dash-metric-label">Hot信号</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ unread_count }}</span>
+    <span class="dash-metric-label">未读信号</span>
+  </div>
+  <div class="dash-metric">
+    <span class="dash-metric-value">{{ alerts | length }}</span>
+    <span class="dash-metric-label">总信号</span>
+  </div>
+</div>
+
+<div class="dash-charts" style="margin-bottom:var(--space-4);">
+
+  {# ── 新增监控目标 ── #}
+  <div class="card">
+    <h3>添加监控目标</h3>
+    <form action="/signals/targets/add" method="post">
+      <div class="form-row" style="margin-bottom:var(--space-3);">
+        <div class="form-group" style="flex:2;">
+          <label>公司名称</label>
+          <input type="text" name="name" placeholder="如：Shopify, 亚马逊" required>
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label>类型</label>
+          <select name="type">
+            <option value="competitor">竞品</option>
+            <option value="target_customer">目标客户</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:var(--space-3);">
+        <label>追踪关键词（每行一个）</label>
+        <textarea name="keywords" rows="2" placeholder="DTC品牌&#10;跨境电商&#10;Shopify"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+        添加监控目标
+      </button>
+    </form>
+  </div>
+
+  {# ── 快速扫描 ── #}
+  <div class="card">
+    <h3>🔍 快速扫描</h3>
+    <p style="color:var(--muted-foreground);font-size:0.875rem;margin-bottom:var(--space-4);">
+      多源搜索 + 内容抓取 + AI 深度分析
+    </p>
+    <div style="display:flex;gap:var(--space-3);margin-bottom:var(--space-4);">
+      <button type="button" class="btn btn-primary btn-lg" style="flex:1;" onclick="startScan('all')">
+        🚀 扫描全部
+      </button>
+      <button type="button" class="btn btn-secondary btn-lg" style="flex:1;" id="scan-selected-btn" onclick="startScan('selected')" disabled>
+        🎯 扫描选中 (<span id="selected-target-count">0</span>)
+      </button>
+    </div>
+    <div style="padding:var(--space-3);background:var(--muted);border-radius:var(--radius);font-size:0.75rem;color:var(--muted-foreground);">
+      数据来源：DuckDuckGo · 36氪 · IT桔子 · MCP必应 · LLM分析
+    </div>
+  </div>
+
+</div>
+
+{# ── 扫描结果面板 ── #}
+<div id="scan-result-panel" style="display:none;margin-bottom:var(--space-5);">
+  <div class="card insight-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-4);">
+      <h2 style="margin:0;font-size:1rem;color:white;">📡 扫描结果</h2>
+      <button onclick="document.getElementById('scan-result-panel').style.display='none'" style="background:rgba(255,255,255,0.2);border:none;color:white;padding:4px 10px;border-radius:var(--radius);cursor:pointer;">✕</button>
+    </div>
+    <div id="scan-result-summary" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--space-3);"></div>
+  </div>
+</div>
+
+{# ── 监控目标列表（带 checkbox） ── #}
+{% if targets %}
+<div class="card" style="margin-bottom:var(--space-4);">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3);">
+    <h3 style="margin:0;">监控目标</h3>
+    <label style="font-size:0.8125rem;color:var(--muted-foreground);cursor:pointer;display:flex;align-items:center;gap:var(--space-2);">
+      <input type="checkbox" id="select-all-targets" onchange="toggleAllTargets(this.checked)" style="accent-color:var(--primary);width:16px;height:16px;" />
+      全选
+    </label>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:40px;"></th>
+        <th>公司</th>
+        <th>类型</th>
+        <th>关键词</th>
+        <th>最后扫描</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in targets %}
+      <tr>
+        <td><input type="checkbox" class="target-cb" value="{{ t.id }}" data-name="{{ t.name }}" onchange="updateSelectedCount()" style="accent-color:var(--primary);width:16px;height:16px;" /></td>
+        <td><strong>{{ t.name }}</strong></td>
+        <td>
+          {% if t.type == 'competitor' %}
+          <span class="badge badge-plan-pro">竞品</span>
+          {% else %}
+          <span class="badge badge-plan-free">目标客户</span>
+          {% endif %}
+        </td>
+        <td>
+          {% for kw in t.keywords[:3] %}
+          <code style="margin-right:4px;">{{ kw }}</code>
+          {% endfor %}
+          {% if t.keywords | length > 3 %}
+          <span style="color:var(--muted-foreground);">+{{ t.keywords | length - 3 }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if t.last_checked %}
+          <span style="font-size:0.8125rem;color:var(--muted-foreground);">{{ t.last_checked[:16] }}</span>
+          {% else %}
+          <span style="color:var(--muted-foreground);">未扫描</span>
+          {% endif %}
+        </td>
+        <td style="display:flex;gap:var(--space-2);">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="startScan('single', {{ t.id }})">扫描</button>
+          <form action="/signals/targets/delete" method="post" style="display:inline;" data-no-loading>
+            <input type="hidden" name="id" value="{{ t.id }}">
+            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('确认删除「{{ t.name }}」？')">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ── 信号流 ── #}
+
+{% set signal_icons = {
+  'funding': '💰', 'hiring': '👥', 'product': '🚀', 'partnership': '🤝',
+  'm&a': '🔄', 'expansion': '📈', 'crisis': '⚠️', 'news': '📰', 'general': '📝'
+} %}
+
+{% if alerts %}
+{% set hot_signals = alerts | selectattr('priority', 'equalto', 'hot') | list %}
+{% set warm_signals = alerts | selectattr('priority', 'equalto', 'warm') | list %}
+{% set cold_signals = alerts | selectattr('priority', 'equalto', 'cold') | list %}
+{% set unread_signals = alerts | selectattr('is_read', 'equalto', false) | list %}
+
+<style>
+.sig-nav {
+  display:flex; align-items:center; gap:6px;
+  margin-bottom:16px; flex-wrap:wrap;
+  position:sticky; top:0; z-index:10;
+  background:var(--background); padding:8px 0;
+}
+.sig-nav-btn {
+  padding:7px 16px; border-radius:var(--radius-full);
+  border:1px solid var(--border); background:var(--card);
+  font-size:0.8125rem; font-weight:600; cursor:pointer;
+  transition:all 150ms; font-family:var(--font-sans);
+  color:var(--foreground); text-decoration:none;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.sig-nav-btn:hover { border-color:var(--accent); color:var(--accent); transform:translateY(-1px); }
+.sig-nav-btn.active { background:var(--gradient); color:#fff; border-color:transparent; }
+.sig-nav-btn .cnt {
+  background:rgba(0,0,0,0.08); padding:1px 7px; border-radius:var(--radius-full);
+  font-size:0.6875rem; font-weight:700;
+}
+.sig-nav-btn.active .cnt { background:rgba(255,255,255,0.25); }
+
+.sig-section {
+  margin-bottom:20px;
+  scroll-margin-top:60px;
+}
+.sig-section-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding-bottom:10px; margin-bottom:12px;
+  border-bottom:2px solid var(--border);
+}
+.sig-section-header h3 { margin:0; display:flex; align-items:center; gap:8px; font-size:0.9375rem; }
+
+.sig-scroll-box {
+  max-height:420px;
+  overflow-y:auto;
+  padding-right:4px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.sig-scroll-box::-webkit-scrollbar { width:5px; }
+.sig-scroll-box::-webkit-scrollbar-track { background:transparent; }
+.sig-scroll-box::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:4px; }
+.sig-scroll-box::-webkit-scrollbar-thumb:hover { background:var(--muted-foreground); }
+
+.sig-card {
+  border-left:4px solid var(--border);
+  padding:14px 16px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  transition:all 200ms;
+  cursor:default;
+}
+.sig-card:hover { box-shadow:var(--shadow); transform:translateY(-1px); }
+.sig-card.hot { border-left-color:var(--destructive); }
+.sig-card.warm { border-left-color:var(--warning); }
+.sig-card.cold { border-left-color:var(--border-strong); }
+
+.sig-card-head {
+  display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;
+  font-size:0.75rem;
+}
+.sig-card-title { font-weight:600; font-size:0.9375rem; color:var(--foreground); margin-bottom:4px; }
+.sig-card-summary { font-size:0.8125rem; color:var(--muted-foreground); line-height:1.6; }
+.sig-card-footer { display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
+
+.sig-page-ctrl {
+  display:flex; align-items:center; justify-content:center;
+  gap:8px; padding:10px 0; font-size:0.8125rem; color:var(--muted-foreground);
+}
+.sig-page-btn {
+  padding:4px 12px; border-radius:var(--radius-sm);
+  border:1px solid var(--border); background:var(--card);
+  font-size:0.75rem; cursor:pointer; transition:all 120ms;
+  font-family:var(--font-sans); color:var(--foreground);
+}
+.sig-page-btn:hover { border-color:var(--accent); color:var(--accent); }
+.sig-page-btn:disabled { opacity:0.4; cursor:default; }
+</style>
+
+{# ── Summary Card ── #}
+<div class="card insight-card" style="margin-bottom:16px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+      <h2 style="margin:0;font-size:1rem;color:#fff;">📡 {{ alerts | length }} 条信号</h2>
+      <div style="display:flex;gap:12px;">
+        {% if hot_signals | length > 0 %}
+        <span style="background:rgba(255,255,255,0.15);padding:4px 12px;border-radius:var(--radius-full);font-size:0.75rem;font-weight:600;">🔥 {{ hot_signals | length }}</span>
+        {% endif %}
+        {% if warm_signals | length > 0 %}
+        <span style="background:rgba(255,255,255,0.15);padding:4px 12px;border-radius:var(--radius-full);font-size:0.75rem;font-weight:600;">📈 {{ warm_signals | length }}</span>
+        {% endif %}
+        <span style="background:rgba(255,255,255,0.15);padding:4px 12px;border-radius:var(--radius-full);font-size:0.75rem;font-weight:600;">📬 {{ unread_signals | length }} 未读</span>
+      </div>
+    </div>
+    <form action="/signals/mark-all-read" method="post">
+      <button type="submit" class="btn btn-sm" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(255,255,255,0.25);">全部标为已读</button>
+    </form>
+  </div>
+</div>
+
+{# ── Sticky Anchor Nav ── #}
+<div class="sig-nav">
+  <a href="#sec-all" class="sig-nav-btn active" onclick="sigNavClick('all',this)">全部 <span class="cnt">{{ alerts | length }}</span></a>
+  {% if hot_signals | length > 0 %}
+  <a href="#sec-hot" class="sig-nav-btn" onclick="sigNavClick('hot',this)">🔥 需要关注 <span class="cnt">{{ hot_signals | length }}</span></a>
+  {% endif %}
+  {% if warm_signals | length > 0 %}
+  <a href="#sec-warm" class="sig-nav-btn" onclick="sigNavClick('warm',this)">📈 重要 <span class="cnt">{{ warm_signals | length }}</span></a>
+  {% endif %}
+  {% if cold_signals | length > 0 %}
+  <a href="#sec-cold" class="sig-nav-btn" onclick="sigNavClick('cold',this)">💤 一般 <span class="cnt">{{ cold_signals | length }}</span></a>
+  {% endif %}
+  {% if unread_signals | length > 0 %}
+  <a href="#sec-unread" class="sig-nav-btn" onclick="sigNavClick('unread',this)">📬 未读 <span class="cnt">{{ unread_signals | length }}</span></a>
+  {% endif %}
+</div>
+
+{# ── Signal Card Macro ── #}
+{% macro render_signal(alert, priority_class) %}
+<div class="sig-card {{ priority_class }}" data-read="{{ 'true' if alert.is_read else 'false' }}">
+  <div class="sig-card-head">
+    <span style="font-size:1.1rem;">{{ signal_icons.get(alert.signal_type, '📝') }}</span>
+    <span style="background:var(--accent);color:white;padding:2px 8px;border-radius:var(--radius-sm);font-size:0.6875rem;font-weight:600;">{{ alert.target_name }}</span>
+    {% if priority_class == 'hot' %}<span class="badge badge-signal-hot" style="font-size:0.6rem;">{{ alert.signal_type | upper }}</span>{% endif %}
+    <span style="color:var(--muted-foreground);font-size:0.6875rem;">{{ alert.source_label }}</span>
+    {% if not alert.is_read %}<span style="width:6px;height:6px;background:var(--accent);border-radius:50%;flex-shrink:0;"></span>{% endif %}
+    <span style="margin-left:auto;color:var(--muted-foreground);font-size:0.6875rem;">{{ alert.created_at[:10] if alert.created_at else '' }}</span>
+  </div>
+  <div class="sig-card-title">{{ alert.title }}</div>
+  <div class="sig-card-summary">{{ alert.summary[:200] }}{% if alert.summary | length > 200 %}…{% endif %}</div>
+  <div class="sig-card-footer">
+    {% if alert.source_url %}<a href="{{ alert.source_url }}" target="_blank" class="btn btn-ghost btn-sm">查看原文 ↗</a>{% endif %}
+    <form action="/signals/mark-read" method="post" style="display:inline;" data-no-loading>
+      <input type="hidden" name="id" value="{{ alert.id }}">
+      <button type="submit" class="btn btn-ghost btn-sm">{{ '✅ 已读' if alert.is_read else '✓ 标为已读' }}</button>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+{# ── HOT Section ── #}
+{% if hot_signals | length > 0 %}
+<div class="sig-section" id="sec-hot" data-signal-group="hot">
+  <div class="sig-section-header">
+    <h3><span>🔥</span> <span style="color:var(--destructive);">需要关注</span> <span class="badge badge-signal-hot">{{ hot_signals | length }}</span></h3>
+  </div>
+  <div class="sig-scroll-box" id="box-hot" data-page-size="5">
+    {% for alert in hot_signals %}
+    {{ render_signal(alert, 'hot') }}
+    {% endfor %}
+  </div>
+  <div class="sig-page-ctrl" id="pager-hot"></div>
+</div>
+{% endif %}
+
+{# ── WARM Section ── #}
+{% if warm_signals | length > 0 %}
+<div class="sig-section" id="sec-warm" data-signal-group="warm">
+  <div class="sig-section-header">
+    <h3><span>📈</span> <span style="color:var(--warning);">重要动态</span> <span class="badge badge-signal-warm">{{ warm_signals | length }}</span></h3>
+  </div>
+  <div class="sig-scroll-box" id="box-warm" data-page-size="5">
+    {% for alert in warm_signals %}
+    {{ render_signal(alert, 'warm') }}
+    {% endfor %}
+  </div>
+  <div class="sig-page-ctrl" id="pager-warm"></div>
+</div>
+{% endif %}
+
+{# ── COLD Section ── #}
+{% if cold_signals | length > 0 %}
+<div class="sig-section" id="sec-cold" data-signal-group="cold">
+  <div class="sig-section-header">
+    <h3><span>💤</span> <span style="color:var(--muted-foreground);">一般动态</span> <span style="font-size:0.75rem;color:var(--muted-foreground);">{{ cold_signals | length }}</span></h3>
+  </div>
+  <div class="sig-scroll-box" id="box-cold" data-page-size="5">
+    {% for alert in cold_signals %}
+    {{ render_signal(alert, 'cold') }}
+    {% endfor %}
+  </div>
+  <div class="sig-page-ctrl" id="pager-cold"></div>
+</div>
+{% endif %}
+
+{# ── UNREAD Virtual Section ── #}
+<div class="sig-section" id="sec-unread" data-signal-group="unread" style="display:none;">
+  <div class="sig-section-header">
+    <h3><span>📬</span> <span>未读信号</span> <span style="font-size:0.75rem;color:var(--muted-foreground);">{{ unread_signals | length }}</span></h3>
+  </div>
+  <div class="sig-scroll-box" id="box-unread" data-page-size="5">
+    {% for alert in unread_signals %}
+    {{ render_signal(alert, 'hot' if alert.priority == 'hot' else ('warm' if alert.priority == 'warm' else 'cold')) }}
+    {% endfor %}
+  </div>
+  <div class="sig-page-ctrl" id="pager-unread"></div>
+</div>
+
+<span id="sec-all" style="display:block;height:0;scroll-margin-top:60px;"></span>
+
+<script>
+/* ── Paginator: shows N items per page in each .sig-scroll-box ── */
+var _pagers = {};
+
+function initPager(boxId) {
+  var box = document.getElementById(boxId);
+  if (!box) return;
+  var items = box.querySelectorAll('.sig-card');
+  var size = parseInt(box.dataset.pageSize) || 5;
+  var total = items.length;
+  var pages = Math.max(1, Math.ceil(total / size));
+  _pagers[boxId] = { items: items, size: size, total: total, pages: pages, current: 1 };
+  renderPage(boxId, 1);
+}
+
+function renderPage(boxId, page) {
+  var p = _pagers[boxId];
+  if (!p) return;
+  p.current = Math.max(1, Math.min(page, p.pages));
+  var start = (p.current - 1) * p.size;
+  var end = start + p.size;
+
+  for (var i = 0; i < p.total; i++) {
+    p.items[i].style.display = (i >= start && i < end) ? '' : 'none';
+  }
+
+  var pagerId = boxId.replace('box-', 'pager-');
+  var ctrl = document.getElementById(pagerId);
+  if (!ctrl) return;
+
+  if (p.pages <= 1) {
+    ctrl.innerHTML = '<span style="font-size:0.75rem;color:var(--muted-foreground);">共 ' + p.total + ' 条</span>';
+    return;
+  }
+
+  ctrl.innerHTML =
+    '<button class="sig-page-btn" onclick="goPager(\'' + boxId + '\',' + (p.current - 1) + ')"' + (p.current <= 1 ? ' disabled' : '') + '>← 上一页</button>' +
+    '<span style="font-size:0.75rem;">第 ' + p.current + ' / ' + p.pages + ' 页' +
+    ' <span style="color:var(--muted-foreground);">（共' + p.total + '条）</span></span>' +
+    '<button class="sig-page-btn" onclick="goPager(\'' + boxId + '\',' + (p.current + 1) + ')"' + (p.current >= p.pages ? ' disabled' : '') + '>下一页 →</button>';
+
+  var box = document.getElementById(boxId);
+  if (box) box.scrollTop = 0;
+}
+
+function goPager(boxId, page) {
+  renderPage(boxId, page);
+}
+
+/* Init all pagers on load */
+['box-hot', 'box-warm', 'box-cold', 'box-unread'].forEach(initPager);
+
+/* ── Tab Navigation ── */
+function sigNavClick(tab, btn) {
+  document.querySelectorAll('.sig-nav-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+
+  var sections = ['hot','warm','cold','unread'];
+
+  if (tab === 'all') {
+    sections.forEach(function(s) {
+      var el = document.getElementById('sec-' + s);
+      if (el) el.style.display = s === 'unread' ? 'none' : '';
+    });
+    window.scrollTo({ top: document.querySelector('.sig-nav').offsetTop - 20, behavior: 'smooth' });
+    return;
+  }
+
+  if (tab === 'unread') {
+    ['hot','warm','cold'].forEach(function(s) {
+      var el = document.getElementById('sec-' + s);
+      if (el) el.style.display = 'none';
+    });
+    var unreadEl = document.getElementById('sec-unread');
+    if (unreadEl) {
+      unreadEl.style.display = '';
+      renderPage('box-unread', 1);
+      unreadEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    return;
+  }
+
+  sections.forEach(function(s) {
+    var el = document.getElementById('sec-' + s);
+    if (!el) return;
+    if (s === 'unread') { el.style.display = 'none'; return; }
+    el.style.display = '';
+  });
+
+  var target = document.getElementById('sec-' + tab);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+
+{% else %}
+{% if targets %}
+<div class="empty-state">
+  <div class="empty-state-icon">📡</div>
+  <p>还没有检测到信号，点击「立即扫描」获取最新情报</p>
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-state-icon">📡</div>
+  <p>添加监控目标，开始追踪竞品和目标客户动态</p>
+  <a href="#add" class="btn btn-primary">添加第一个目标</a>
+</div>
+{% endif %}
+{% endif %}
+
+{# ── Scan Controls JS ── #}
+<style>
+#scan-overlay {
+  display:none; position:fixed; inset:0; z-index:1000;
+  background:rgba(0,0,0,0.45); backdrop-filter:blur(4px);
+  justify-content:center; align-items:center;
+}
+#scan-overlay.active { display:flex; }
+#scan-card {
+  background:var(--card); border-radius:var(--radius-lg);
+  padding:32px 40px; text-align:center; min-width:340px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.25); animation:scanIn .25s ease;
+}
+@keyframes scanIn { from{opacity:0;transform:scale(.95)translateY(12px)} to{opacity:1;transform:none} }
+#scan-steps { margin-top:16px; text-align:left; }
+.scan-step {
+  display:flex; align-items:center; gap:8px;
+  padding:6px 0; font-size:.8125rem; color:var(--muted-foreground);
+  transition:color .2s;
+}
+.scan-step.active { color:var(--accent); font-weight:600; }
+.scan-step.done { color:var(--success); }
+.scan-step.fail { color:var(--destructive); }
+.scan-step-icon { width:20px; text-align:center; flex-shrink:0; }
+#scan-bar-wrap {
+  margin-top:14px; height:4px; background:var(--muted);
+  border-radius:2px; overflow:hidden;
+}
+#scan-bar {
+  height:100%; width:0%; background:var(--accent);
+  border-radius:2px; transition:width .5s ease;
+}
+</style>
+
+<div id="scan-overlay">
+  <div id="scan-card">
+    <div id="scan-spinner" style="width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:btn-spin .8s linear infinite;margin:0 auto;"></div>
+    <div id="scan-title" style="font-weight:700;font-size:1rem;margin-top:14px;">正在扫描...</div>
+    <div id="scan-bar-wrap"><div id="scan-bar"></div></div>
+    <div id="scan-steps"></div>
+    <div id="scan-footer" style="margin-top:16px;display:none;">
+      <button class="btn btn-primary btn-sm" onclick="location.reload()">刷新页面查看结果</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateSelectedCount() {
+  var cbs = document.querySelectorAll('.target-cb:checked');
+  var count = cbs.length;
+  document.getElementById('selected-target-count').textContent = count;
+  document.getElementById('scan-selected-btn').disabled = count === 0;
+}
+
+function toggleAllTargets(checked) {
+  document.querySelectorAll('.target-cb').forEach(function(cb) { cb.checked = checked; });
+  updateSelectedCount();
+}
+
+function _esc(t) { var d=document.createElement('div');d.textContent=t;return d.innerHTML; }
+
+function _showOverlay(title) {
+  document.getElementById('scan-title').textContent = title || '正在扫描...';
+  document.getElementById('scan-steps').innerHTML = '';
+  document.getElementById('scan-bar').style.width = '0%';
+  document.getElementById('scan-spinner').style.display = '';
+  document.getElementById('scan-footer').style.display = 'none';
+  document.getElementById('scan-overlay').classList.add('active');
+}
+
+function _addStep(label, state) {
+  var icon = state === 'done' ? '✅' : state === 'fail' ? '❌' : '⏳';
+  var el = document.createElement('div');
+  el.className = 'scan-step ' + (state || 'active');
+  el.innerHTML = '<span class="scan-step-icon">' + icon + '</span><span>' + _esc(label) + '</span>';
+  var container = document.getElementById('scan-steps');
+  container.querySelectorAll('.scan-step.active').forEach(function(s) {
+    s.classList.remove('active'); s.classList.add('done');
+    s.querySelector('.scan-step-icon').textContent = '✅';
+  });
+  container.appendChild(el);
+}
+
+function _finishOverlay(success, message) {
+  var spinner = document.getElementById('scan-spinner');
+  spinner.style.display = 'none';
+  document.getElementById('scan-title').textContent = message || (success ? '扫描完成' : '扫描失败');
+  document.getElementById('scan-title').style.color = success ? 'var(--success)' : 'var(--destructive)';
+  document.getElementById('scan-bar').style.width = '100%';
+  document.getElementById('scan-bar').style.background = success ? 'var(--success)' : 'var(--destructive)';
+  document.getElementById('scan-footer').style.display = '';
+  document.querySelectorAll('#scan-steps .scan-step.active').forEach(function(s) {
+    s.classList.remove('active'); s.classList.add(success ? 'done' : 'fail');
+    s.querySelector('.scan-step-icon').textContent = success ? '✅' : '❌';
+  });
+}
+
+function startScan(mode, singleId) {
+  var targetIds = '';
+  if (mode === 'single' && singleId) {
+    targetIds = String(singleId);
+  } else if (mode === 'selected') {
+    var ids = [];
+    document.querySelectorAll('.target-cb:checked').forEach(function(cb) { ids.push(cb.value); });
+    if (ids.length === 0) { alert('请先勾选要扫描的目标'); return; }
+    targetIds = ids.join(',');
+  }
+
+  _showOverlay('🔍 正在扫描...');
+  _addStep('提交扫描请求', 'active');
+
+  fetch('/signals/refresh', {
+    method: 'POST',
+    headers: {'Content-Type':'application/x-www-form-urlencoded'},
+    body: 'target_ids=' + encodeURIComponent(targetIds),
+    redirect: 'manual'
+  }).then(function(r) {
+    var loc = r.headers.get('location') || '';
+    var m = loc.match(/scan_job=(\d+)/);
+    if (m) {
+      _addStep('已提交，开始轮询任务状态', 'active');
+      pollScanJob(m[1]);
+    } else {
+      _finishOverlay(false, '未获取到任务ID');
+    }
+  }).catch(function() {
+    _finishOverlay(false, '网络错误，请重试');
+  });
+}
+
+function pollScanJob(jobId) {
+  var prevLabel = '';
+  function poll() {
+    fetch('/jobs/' + jobId).then(function(r){return r.json();}).then(function(j) {
+      var res = j.result || {};
+
+      if (res._step_label && res._step_label !== prevLabel) {
+        prevLabel = res._step_label;
+        _addStep(res._step_label, 'active');
+      }
+      if (res._step && res._step_total) {
+        var pct = Math.round(res._step / res._step_total * 100);
+        document.getElementById('scan-bar').style.width = pct + '%';
+        document.getElementById('scan-title').textContent = res._step_label || '扫描中...';
+      }
+
+      if (j.status === 'completed') {
+        var count = res.count || 0;
+        _finishOverlay(true, '✅ 扫描完成，发现 ' + count + ' 条信号');
+        showScanResult(res);
+      } else if (j.status === 'failed') {
+        _finishOverlay(false, '❌ ' + (j.error || '扫描失败'));
+      } else {
+        setTimeout(poll, 1500);
+      }
+    }).catch(function(){ setTimeout(poll, 3000); });
+  }
+  setTimeout(poll, 1000);
+}
+
+function showScanResult(result) {
+  var panel = document.getElementById('scan-result-panel');
+  var container = document.getElementById('scan-result-summary');
+  if (!panel || !container) return;
+
+  var summary = result.summary || [];
+  var totalCount = result.count || 0;
+
+  var html = '<div style="background:rgba(255,255,255,0.15);padding:var(--space-3) var(--space-4);border-radius:var(--radius);grid-column:1/-1;">' +
+    '<div style="font-size:1.5rem;font-weight:700;">' + totalCount + '</div>' +
+    '<div style="font-size:0.75rem;opacity:0.8;">条信号总计</div></div>';
+
+  summary.forEach(function(s) {
+    var hotBadge = s.hot > 0 ? '<span style="background:rgba(255,80,80,0.3);padding:1px 6px;border-radius:9999px;font-size:0.6875rem;">🔥' + s.hot + '</span> ' : '';
+    var warmBadge = s.warm > 0 ? '<span style="background:rgba(255,200,50,0.3);padding:1px 6px;border-radius:9999px;font-size:0.6875rem;">📈' + s.warm + '</span> ' : '';
+    html += '<div style="background:rgba(255,255,255,0.1);padding:var(--space-3);border-radius:var(--radius);">' +
+      '<div style="font-weight:600;margin-bottom:4px;">' + _esc(s.name) + '</div>' +
+      '<div style="font-size:0.8125rem;">' + s.total + ' 条信号 ' + hotBadge + warmBadge + '</div>' +
+      '</div>';
+  });
+
+  if (summary.length === 0 && totalCount === 0) {
+    html += '<div style="grid-column:1/-1;text-align:center;padding:var(--space-4);opacity:0.8;">未发现新信号</div>';
+  }
+
+  container.innerHTML = html;
+  panel.style.display = 'block';
+}
+
+(function() {
+  var jobId = new URLSearchParams(window.location.search).get('scan_job');
+  if (jobId) {
+    _showOverlay('🔍 正在扫描...');
+    _addStep('恢复扫描任务...', 'active');
+    pollScanJob(jobId);
+  }
+})();
+</script>
+
+{% endblock %}

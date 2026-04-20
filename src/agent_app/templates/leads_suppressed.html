@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+  <h2 class="text-2xl font-bold mb-4">抑制名单</h2>
+  <a href="/leads" class="btn btn-sm btn-ghost mb-4">← 返回线索库</a>
+  {% if items %}
+  <table class="table table-zebra w-full">
+    <thead><tr><th>公司</th><th>原因</th><th>抑制时间</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.company }}</td>
+      <td>{{ item.reason }}</td>
+      <td>{{ item.created_at }}</td>
+      <td>
+        <form method="post" action="/leads/{{ item.lead_id }}/unsuppress" class="inline">
+          <button class="btn btn-xs btn-warning">取消抑制</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="text-gray-500">暂无被抑制的线索</p>
+  {% endif %}
+</div>
+{% endblock %}
